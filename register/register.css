@@ -1,0 +1,150 @@
+/* =========================================================
+   FOXIFY — REGISTRATION PAGE
+   Uses auth.css for shared styling.
+   Contains only registration-specific adjustments.
+   ========================================================= */
+
+
+/* Registration layout adjustments */
+
+.register-layout {
+    align-items: center;
+    padding-top: 42px;
+    padding-bottom: 42px;
+}
+
+.register-layout .brand-panel {
+    min-height: 550px;
+}
+
+.register-layout .brand-copy {
+    margin: 38px 0;
+}
+
+.register-layout .form-panel {
+    max-width: 500px;
+}
+
+
+/* Registration form layout */
+
+.auth-form {
+    display: grid;
+    gap: 17px;
+}
+
+.auth-form .field-group {
+    gap: 8px;
+}
+
+.auth-form .field-group input {
+    min-height: 48px;
+}
+
+.auth-form .password-wrap input {
+    padding-right: 75px;
+}
+
+.auth-form .password-toggle {
+    height: 48px;
+}
+
+
+/* Password helper text */
+
+.password-hint {
+    margin-top: 2px;
+    color: rgba(244, 240, 232, 0.48);
+    font-size: 10px;
+    line-height: 1.6;
+}
+
+
+/* Password requirements */
+
+.password-rules {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px 14px;
+    margin-top: 1px;
+    list-style: none;
+
+    color: rgba(244, 240, 232, 0.43);
+    font-family: monospace;
+    font-size: 9px;
+    letter-spacing: 0.2px;
+}
+
+.password-rules li::before {
+    content: "○";
+    margin-right: 5px;
+    color: var(--orange);
+}
+
+.password-rules li.is-met {
+    color: #a6e9ae;
+}
+
+.password-rules li.is-met::before {
+    content: "✓";
+    color: #39d353;
+}
+
+
+/* Form messages */
+
+.form-message[data-state="error"] {
+    color: #ff9991;
+}
+
+.form-message[data-state="info"] {
+    color: #ffbd98;
+}
+
+
+/* Link back to login */
+
+.register-prompt a {
+    color: var(--cream);
+    text-decoration: underline;
+    text-decoration-color: rgba(242, 103, 34, 0.65);
+    text-underline-offset: 3px;
+    transition: color 180ms ease;
+}
+
+.register-prompt a:hover {
+    color: var(--orange);
+}
+
+
+/* Responsive adjustments */
+
+@media (max-width: 900px) {
+    .register-layout .brand-panel {
+        min-height: 380px;
+    }
+
+    .register-layout .brand-copy {
+        margin: 30px 0;
+    }
+}
+
+@media (max-width: 560px) {
+    .register-layout {
+        padding-top: 22px;
+        padding-bottom: 36px;
+    }
+
+    .register-layout .brand-panel {
+        min-height: 330px;
+    }
+
+    .auth-form {
+        gap: 18px;
+    }
+
+    .password-rules {
+        gap: 8px 11px;
+        font-size: 8px;
+    }
+}
