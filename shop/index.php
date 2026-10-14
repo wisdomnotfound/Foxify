@@ -2,38 +2,41 @@
 
 declare(strict_types=1);
 
+/*
+|--------------------------------------------------------------------------
+| FOXIFY - SHOP ACCESS PROTECTION
+|--------------------------------------------------------------------------
+*/
+
 require_once __DIR__ . '/../config/bootstrap.php';
+require_once __DIR__ . '/../config/auth.php';
 
-if (
-    empty($_SESSION['user_id']) ||
-    !is_numeric($_SESSION['user_id'])
-) {
-    foxify_redirect('../login/login.php');
-}
+/*
+|--------------------------------------------------------------------------
+| REQUIRE AN ACTIVE ACCOUNT
+|--------------------------------------------------------------------------
+*/
 
-$userStatement = $pdo->prepare(
-    'SELECT id, full_name, email, role, status, preferred_org
-     FROM users
-     WHERE id = :id
-     LIMIT 1'
+$user = foxify_require_active_user(
+    $pdo,
+    '../login/login.php'
 );
 
-$userStatement->execute([
-    'id' => (int) $_SESSION['user_id'],
-]);
-
-$user = $userStatement->fetch();
-
-if (!$user || $user['status'] !== 'active') {
-    $_SESSION = [];
-    session_destroy();
-
-    foxify_redirect('../login/login.php');
-}
+/*
+|--------------------------------------------------------------------------
+| REDIRECT ADMINS TO THEIR DASHBOARD
+|--------------------------------------------------------------------------
+*/
 
 if ($user['role'] === 'admin') {
     foxify_redirect('../admin/index.php');
 }
+
+/*
+|--------------------------------------------------------------------------
+| ORGANIZATION CONFIGURATION
+|--------------------------------------------------------------------------
+*/
 
 $organizations = [
     'CSS' => [
@@ -52,7 +55,7 @@ $organizations = [
 
 /*
 |--------------------------------------------------------------------------
-| A valid account must have an organization preference.
+| REQUIRE A SAVED ORGANIZATION
 |--------------------------------------------------------------------------
 */
 
@@ -68,6 +71,12 @@ if (
 $organization = $organizations[$preferredOrg];
 
 $_SESSION['preferred_org'] = $preferredOrg;
+
+/*
+|--------------------------------------------------------------------------
+| VALIDATE SHOP SECTION
+|--------------------------------------------------------------------------
+*/
 
 $section = $_GET['section'] ?? 'store';
 
@@ -86,10 +95,17 @@ if (
     $section = 'store';
 }
 
+/*
+|--------------------------------------------------------------------------
+| SUCCESS MESSAGE
+|--------------------------------------------------------------------------
+*/
+
 $flashMessage = $_SESSION['flash_success'] ?? '';
 unset($_SESSION['flash_success']);
 
 ?>
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -150,7 +166,27 @@ unset($_SESSION['flash_success']);
                 Settings
             </a>
 
-        </nav>
+                </nav>
+
+        <!-- LOGOUT FORM -->
+        <form
+            class="logout-form"
+            action="../logout.php"
+            method="post"
+        >
+            <input
+                type="hidden"
+                name="csrf_token"
+                value="<?= foxify_e(foxify_csrf_token()) ?>"
+            >
+
+            <button
+                type="submit"
+                class="logout-button"
+            >
+                LOG OUT
+            </button>
+        </form>
 
     </header>
 

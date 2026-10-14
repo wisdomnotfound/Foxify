@@ -906,3 +906,45 @@ input:focus-visible {
         gap: 9px;
     }
 }
+/* ========================================
+   LOGOUT BUTTON
+======================================== */
+
+.logout-form {
+    margin: 0;
+    flex-shrink: 0;
+}
+
+.logout-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 16px;
+
+    background: transparent;
+    color: var(--shop-cream);
+    border: 1px solid var(--shop-border);
+    border-radius: 4px;
+
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1px;
+
+    cursor: pointer;
+    transition:
+        color 0.2s ease,
+        background 0.2s ease,
+        border-color 0.2s ease;
+}
+
+.logout-button:hover {
+    color: #ffffff;
+    background: var(--shop-orange);
+    border-color: var(--shop-orange);
+}
+
+.logout-button:focus-visible {
+    outline: 2px solid var(--shop-orange);
+    outline-offset: 3px;
+}

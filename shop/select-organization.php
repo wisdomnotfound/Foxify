@@ -1,39 +1,45 @@
+
 <?php
 
-declare(strict_types=1);
+
+
+/*
+|--------------------------------------------------------------------------
+| FOXIFY - ORGANIZATION SELECTION ACCESS
+|--------------------------------------------------------------------------
+*/
 
 require_once __DIR__ . '/../config/bootstrap.php';
+require_once __DIR__ . '/../config/auth.php';
 
-if (
-    empty($_SESSION['user_id']) ||
-    !is_numeric($_SESSION['user_id'])
-) {
-    foxify_redirect('../login/login.php');
-}
+/*
+|--------------------------------------------------------------------------
+| REQUIRE AN ACTIVE ACCOUNT
+|--------------------------------------------------------------------------
+*/
 
-$userStatement = $pdo->prepare(
-    'SELECT id, full_name, email, role, status, preferred_org
-     FROM users
-     WHERE id = :id
-     LIMIT 1'
+$user = foxify_require_active_user(
+    $pdo,
+    '../login/login.php'
 );
 
-$userStatement->execute([
-    'id' => (int) $_SESSION['user_id'],
-]);
-
-$user = $userStatement->fetch();
-
-if (!$user || $user['status'] !== 'active') {
-    $_SESSION = [];
-    session_destroy();
-
-    foxify_redirect('../login/login.php');
-}
+/*
+|--------------------------------------------------------------------------
+| REDIRECT ADMINISTRATORS
+|--------------------------------------------------------------------------
+*/
 
 if ($user['role'] === 'admin') {
     foxify_redirect('../admin/index.php');
 }
+
+/*
+|--------------------------------------------------------------------------
+| ORGANIZATION OPTIONS
+|--------------------------------------------------------------------------
+*/
+
+
 
 $organizations = [
     'CSS' => [
