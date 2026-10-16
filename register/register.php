@@ -5,6 +5,7 @@ require_once __DIR__ . '/../config/bootstrap.php';
 $errors = [];
 $fullName = '';
 $email = '';
+$studentId = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
@@ -22,6 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $nameInput = $_POST['full_name'] ?? '';
     $emailInput = $_POST['email'] ?? '';
+    $studentIdInput = $_POST['student_id'] ?? '';
     $passwordInput = $_POST['password'] ?? '';
     $confirmInput = $_POST['confirm_password'] ?? '';
 
@@ -31,6 +33,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $email = is_string($emailInput)
         ? strtolower(trim($emailInput))
+        : '';
+
+    $studentId = is_string($studentIdInput)
+        ? trim($studentIdInput)
         : '';
 
     $password = is_string($passwordInput)
@@ -65,6 +71,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     /*
+    | Validate the student ID: three digits, a hyphen, then four digits.
+    */
+
+    if (!preg_match('/^[0-9]{3}-[0-9]{4}$/', $studentId)) {
+        $errors[] = 'Student ID must use the format 000-0000.';
+    }
+
+    /*
     | Validate the password.
     | Maximum 72 bytes keeps the policy compatible with bcrypt-based
     | PASSWORD_DEFAULT implementations.
@@ -91,17 +105,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         try {
 
-            $checkEmail = $pdo->prepare(
-                'SELECT id FROM users WHERE email = :email LIMIT 1'
+            $checkExisting = $pdo->prepare(
+                'SELECT email, student_id
+                 FROM users
+                 WHERE email = :email
+                    OR student_id = :student_id
+                 LIMIT 1'
             );
 
-            $checkEmail->execute([
+            $checkExisting->execute([
                 'email' => $email,
+                'student_id' => $studentId,
             ]);
 
-            if ($checkEmail->fetch()) {
+            $existingAccount = $checkExisting->fetch();
 
-                $errors[] = 'An account with that email already exists.';
+            if ($existingAccount) {
+
+                if ($existingAccount['email'] === $email) {
+                    $errors[] = 'An account with that email already exists.';
+                }
+
+                if ($existingAccount['student_id'] === $studentId) {
+                    $errors[] = 'An account with that student ID already exists.';
+                }
 
             } else {
 
@@ -123,14 +150,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 $insertUser = $pdo->prepare(
                     'INSERT INTO users
-                        (full_name, email, password_hash)
+                        (full_name, email, student_id, password_hash)
                      VALUES
-                        (:full_name, :email, :password_hash)'
+                        (:full_name, :email, :student_id, :password_hash)'
                 );
 
                 $insertUser->execute([
                     'full_name' => $fullName,
                     'email' => $email,
+                    'student_id' => $studentId,
                     'password_hash' => $passwordHash,
                 ]);
 
@@ -159,7 +187,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if ($exception->getCode() === '23000') {
 
-                $errors[] = 'An account with that email already exists.';
+                $errors[] = 'That email address or student ID is already registered.';
 
             } else {
 
@@ -321,6 +349,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         autocomplete="name"
                         minlength="2"
                         maxlength="80"
+                        value="<?= foxify_e($fullName) ?>"
                         required
                     >
 
@@ -342,8 +371,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         autocomplete="email"
                         inputmode="email"
                         maxlength="254"
+                        value="<?= foxify_e($email) ?>"
                         required
                     >
+
+                </div>
+
+
+                <!-- STUDENT ID -->
+                <div class="field-group">
+
+                    <label for="studentId">
+                        Student ID Number
+                    </label>
+
+                    <input
+                        id="studentId"
+                        name="student_id"
+                        type="text"
+                        placeholder="000-0000"
+                        autocomplete="off"
+                        inputmode="text"
+                        pattern="[0-9]{3}-[0-9]{4}"
+                        maxlength="8"
+                        title="Enter your student ID in the format 000-0000."
+                        aria-describedby="studentIdHint"
+                        value="<?= foxify_e($studentId) ?>"
+                        required
+                    >
+
+                    <p class="password-hint" id="studentIdHint">
+                        Enter 3 digits, a hyphen, then 4 digits (example: 012-3456).
+                    </p>
 
                 </div>
 
@@ -436,9 +495,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <p
                     id="formMessage"
                     class="form-message"
+                    <?= !empty($errors) ? 'data-state="error"' : '' ?>
                     role="status"
                     aria-live="polite"
-                ></p>
+                ><?= foxify_e(implode(' ', $errors)) ?></p>
 
 
                 <!-- SUBMIT -->
@@ -463,14 +523,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <p class="register-prompt">
                 Already have an account?
                 <span>
-                    <a href="../login/login.html">Sign in</a>
+                    <a href="../login/login.php">Sign in</a>
                 </span>
             </p>
 
 
             <p class="backend-note">
-                Registration preview only. Account creation will be enabled
-                when the PHP and database backend is connected.
+                Your student ID is used to identify your account for authorized
+                FOXIFY order-management permissions.
             </p>
 
         </section>

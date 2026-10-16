@@ -1,0 +1,170 @@
+/* ========================================
+   FOXIFY PRESIDENT DASHBOARD
+======================================== */
+
+.president-container {
+    padding-top: 54px;
+    padding-bottom: 80px;
+}
+
+.president-heading {
+    max-width: 760px;
+    margin-bottom: 34px;
+}
+
+.president-heading h1 {
+    margin: 14px 0;
+}
+
+.president-heading h1 span {
+    color: var(--shop-orange);
+}
+
+.president-heading > p:last-child,
+.president-description {
+    color: var(--shop-muted);
+    line-height: 1.7;
+}
+
+.president-panel {
+    margin-bottom: 28px;
+    padding: 28px;
+    background: var(--shop-surface);
+    border: 1px solid var(--shop-border);
+    border-radius: 8px;
+}
+
+.president-panel h2 {
+    margin: 12px 0 20px;
+    color: var(--shop-cream);
+    font-size: 20px;
+}
+
+.president-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-top: 22px;
+}
+
+.president-form label {
+    color: var(--shop-cream);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+.president-form input {
+    width: 100%;
+    min-height: 46px;
+    padding: 12px;
+    color: var(--shop-cream);
+    background: #101010;
+    border: 1px solid var(--shop-border);
+    border-radius: 4px;
+    font: inherit;
+}
+
+.president-form input:focus-visible {
+    outline: 2px solid var(--shop-orange);
+    outline-offset: 2px;
+}
+
+.president-form .shop-primary-button {
+    align-self: flex-start;
+    cursor: pointer;
+}
+
+.president-table-wrap {
+    overflow-x: auto;
+}
+
+.president-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.president-table th,
+.president-table td {
+    padding: 15px 12px;
+    border-bottom: 1px solid var(--shop-border);
+    vertical-align: middle;
+}
+
+.president-table th {
+    color: var(--shop-muted);
+    font-size: 11px;
+    letter-spacing: 1px;
+}
+
+.president-table td {
+    color: var(--shop-cream);
+    font-size: 13px;
+}
+
+.president-table td small {
+    display: block;
+    margin-top: 5px;
+    color: var(--shop-muted);
+    overflow-wrap: anywhere;
+}
+
+.permission-status {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+}
+
+.president-revoke-button,
+.president-restore-button,
+.president-logout {
+    padding: 9px 12px;
+    color: var(--shop-cream);
+    background: transparent;
+    border: 1px solid var(--shop-border);
+    border-radius: 4px;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    cursor: pointer;
+}
+
+.president-revoke-button:hover {
+    color: #ffffff;
+    background: #a83232;
+    border-color: #a83232;
+}
+
+.president-restore-button:hover,
+.president-logout:hover {
+    background: var(--shop-orange);
+    border-color: var(--shop-orange);
+}
+
+.president-logout:focus-visible,
+.president-revoke-button:focus-visible,
+.president-restore-button:focus-visible {
+    outline: 2px solid var(--shop-orange);
+    outline-offset: 3px;
+}
+
+@media (max-width: 640px) {
+    .president-container {
+        padding-top: 30px;
+    }
+
+    .president-panel {
+        padding: 18px;
+    }
+
+    .president-form .shop-primary-button {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .president-table {
+        min-width: 520px;
+    }
+}

@@ -1,0 +1,6 @@
+
+You definitely do not need to pay to get useful AI, but paying can save a ton of time (better UX, reliability, and less fiddling).
+
+If youre learning, a good path is: start with free tiers (Gemini/ChatGPT/Claude where available), then try local models for tinkering (Ollama, LM Studio) so you understand prompts, context limits, and evaluation. Once you have a repeatable workflow, thats when a subscription can actually be worth it.
+
+Also, if your goal is an app, building on an API is usually the fastest way to ship, training your own model is a whole separate rabbit hole unless you really need custom behavior.

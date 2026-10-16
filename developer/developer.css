@@ -1,0 +1,153 @@
+/* ========================================
+   FOXIFY DEVELOPER DASHBOARD
+======================================== */
+
+.developer-container {
+    padding-top: 56px;
+    padding-bottom: 80px;
+}
+
+.developer-heading {
+    margin-bottom: 36px;
+    max-width: 760px;
+}
+
+.developer-heading h1 {
+    margin: 14px 0;
+}
+
+.developer-heading h1 span {
+    color: var(--shop-orange);
+}
+
+.developer-heading > p:last-child {
+    color: var(--shop-muted);
+    line-height: 1.7;
+}
+
+.developer-panel {
+    margin-bottom: 28px;
+    padding: 28px;
+    border: 1px solid var(--shop-border);
+    border-radius: 8px;
+    background: var(--shop-surface);
+}
+
+.developer-panel h2 {
+    margin: 12px 0 24px;
+    color: var(--shop-cream);
+    font-size: 20px;
+}
+
+.developer-person {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 20px;
+    background: var(--shop-surface-light);
+    border: 1px solid var(--shop-border);
+    border-radius: 6px;
+}
+
+.developer-person strong {
+    color: var(--shop-cream);
+    font-size: 17px;
+}
+
+.developer-person span {
+    color: var(--shop-muted);
+    overflow-wrap: anywhere;
+}
+
+.developer-status {
+    width: fit-content;
+    color: var(--shop-orange) !important;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+.current-president {
+    margin-bottom: 24px;
+}
+
+.developer-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-top: 24px;
+}
+
+.developer-form label {
+    color: var(--shop-cream);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+.developer-form select {
+    width: 100%;
+    min-height: 48px;
+    padding: 12px;
+    color: var(--shop-cream);
+    background: #101010;
+    border: 1px solid var(--shop-border);
+    border-radius: 4px;
+    font: inherit;
+}
+
+.developer-form select:focus-visible {
+    outline: 2px solid var(--shop-orange);
+    outline-offset: 2px;
+}
+
+.developer-form .shop-primary-button {
+    align-self: flex-start;
+    cursor: pointer;
+}
+
+.developer-note {
+    margin-top: 18px;
+    color: var(--shop-muted);
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.developer-logout {
+    padding: 10px 16px;
+    color: var(--shop-cream);
+    background: transparent;
+    border: 1px solid var(--shop-border);
+    border-radius: 4px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.developer-logout:hover {
+    background: var(--shop-orange);
+    border-color: var(--shop-orange);
+}
+
+.developer-logout:focus-visible {
+    outline: 2px solid var(--shop-orange);
+    outline-offset: 3px;
+}
+
+@media (max-width: 640px) {
+    .developer-container {
+        padding-top: 32px;
+    }
+
+    .developer-panel {
+        padding: 20px;
+    }
+
+    .developer-form .shop-primary-button {
+        width: 100%;
+        justify-content: center;
+    }
+}

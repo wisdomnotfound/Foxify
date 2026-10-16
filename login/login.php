@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../config/bootstrap.php';
 
-$email = '';
+$identifier = '';
 $error = '';
 $successMessage = $_SESSION['flash_success'] ?? '';
 unset($_SESSION['flash_success']);
@@ -13,44 +13,53 @@ unset($_SESSION['flash_success']);
 |--------------------------------------------------------------------------
 | PROCESS LOGIN
 |--------------------------------------------------------------------------
+| Students may sign in with their email address or student ID (000-0000).
+| Faculty and administrator accounts can continue using email.
 */
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!foxify_csrf_valid($_POST['csrf_token'] ?? null)) {
         $error = 'Your session expired. Please refresh the page and try again.';
     } else {
-        $emailInput = $_POST['email'] ?? '';
+        $identifierInput = $_POST['identifier'] ?? '';
         $passwordInput = $_POST['password'] ?? '';
 
-        $email = is_string($emailInput)
-            ? strtolower(trim($emailInput))
+        $identifier = is_string($identifierInput)
+            ? trim($identifierInput)
             : '';
 
         $password = is_string($passwordInput)
             ? $passwordInput
             : '';
 
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || $password === '') {
-            $error = 'Email or password is incorrect.';
+        $isEmail = filter_var($identifier, FILTER_VALIDATE_EMAIL) !== false;
+        $isStudentId = preg_match('/^[0-9]{3}-[0-9]{4}$/', $identifier) === 1;
+
+        if ((!$isEmail && !$isStudentId) || $password === '') {
+            $error = 'Enter a valid email address or student ID (000-0000), and your password.';
         } else {
             try {
+                // Choose the column from a fixed allowlist; never use raw input as SQL.
+                $lookupColumn = $isEmail ? 'email' : 'student_id';
+                $lookupValue = $isEmail ? strtolower($identifier) : $identifier;
+
                 $statement = $pdo->prepare(
-                    'SELECT
+                    "SELECT
                         id,
                         full_name,
                         email,
+                        student_id,
                         password_hash,
                         role,
                         status,
                         preferred_org
                      FROM users
-                     WHERE email = :email
-                     LIMIT 1'
+                     WHERE {$lookupColumn} = :identifier
+                     LIMIT 1"
                 );
 
-                // Execute the prepared query once.
                 $statement->execute([
-                    'email' => $email,
+                    'identifier' => $lookupValue,
                 ]);
 
                 $user = $statement->fetch();
@@ -114,8 +123,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     foxify_redirect('../shop/index.php');
                 }
 
-                // Use the same message for incorrect credentials and disabled accounts.
-                $error = 'Email or password is incorrect.';
+                // Keep the message consistent for invalid credentials and disabled accounts.
+                $error = 'Email/student ID or password is incorrect.';
             } catch (PDOException $exception) {
                 error_log(
                     'Foxify login database error: ' . $exception->getMessage()
@@ -225,18 +234,21 @@ $messageState = $error !== ''
                 >
 
                 <div class="field-group">
-                    <label for="email">Email address</label>
+                    <label for="identifier">Email address or Student ID</label>
                     <input
-                        id="email"
-                        name="email"
-                        type="email"
-                        placeholder="you@example.com"
+                        id="identifier"
+                        name="identifier"
+                        type="text"
+                        placeholder="you@example.com or 123-4567"
                         autocomplete="username"
-                        inputmode="email"
                         maxlength="254"
-                        value="<?= foxify_e($email) ?>"
+                        value="<?= foxify_e($identifier) ?>"
+                        aria-describedby="identifierHint"
                         required
                     >
+                    <p class="password-hint" id="identifierHint">
+                        Use your email address or student ID in the format 000-0000.
+                    </p>
                 </div>
 
                 <div class="field-group">
