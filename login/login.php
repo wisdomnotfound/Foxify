@@ -1,6 +1,5 @@
-<?php
 
-declare(strict_types=1);
+<?php
 
 require_once __DIR__ . '/../config/bootstrap.php';
 
@@ -13,14 +12,20 @@ unset($_SESSION['flash_success']);
 |--------------------------------------------------------------------------
 | PROCESS LOGIN
 |--------------------------------------------------------------------------
-| Students may sign in with their email address or student ID (000-0000).
-| Faculty and administrator accounts can continue using email.
 */
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (!foxify_csrf_valid($_POST['csrf_token'] ?? null)) {
+
+    $csrfInput = $_POST['csrf_token'] ?? null;
+
+    if (
+        !is_string($csrfInput) ||
+        !foxify_csrf_valid($csrfInput)
+    ) {
         $error = 'Your session expired. Please refresh the page and try again.';
+
     } else {
+
         $identifierInput = $_POST['identifier'] ?? '';
         $passwordInput = $_POST['password'] ?? '';
 
@@ -32,16 +37,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ? $passwordInput
             : '';
 
-        $isEmail = filter_var($identifier, FILTER_VALIDATE_EMAIL) !== false;
-        $isStudentId = preg_match('/^[0-9]{3}-[0-9]{4}$/', $identifier) === 1;
+        $isEmail = filter_var(
+            $identifier,
+            FILTER_VALIDATE_EMAIL
+        ) !== false;
+
+        $isStudentId = preg_match(
+            '/^[0-9]{3}-[0-9]{4}$/',
+            $identifier
+        ) === 1;
 
         if ((!$isEmail && !$isStudentId) || $password === '') {
+
             $error = 'Enter a valid email address or student ID (000-0000), and your password.';
+
         } else {
+
             try {
-                // Choose the column from a fixed allowlist; never use raw input as SQL.
+
+                // Select the permitted database column.
                 $lookupColumn = $isEmail ? 'email' : 'student_id';
-                $lookupValue = $isEmail ? strtolower($identifier) : $identifier;
+
+                $lookupValue = $isEmail
+                    ? strtolower($identifier)
+                    : $identifier;
 
                 $statement = $pdo->prepare(
                     "SELECT
@@ -62,26 +81,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'identifier' => $lookupValue,
                 ]);
 
-                $user = $statement->fetch();
+                $user = $statement->fetch(PDO::FETCH_ASSOC);
+
+                /*
+                |--------------------------------------------------------------------------
+                | VERIFY ACCOUNT AND PASSWORD
+                |--------------------------------------------------------------------------
+                */
 
                 if (
-                    $user &&
+                    is_array($user) &&
                     $user['status'] === 'active' &&
                     password_verify($password, $user['password_hash'])
                 ) {
-                    /*
-                    | Upgrade the stored password hash when necessary.
-                    */
+
+                    // Upgrade the password hash when necessary.
                     if (
                         password_needs_rehash(
                             $user['password_hash'],
                             PASSWORD_DEFAULT
                         )
                     ) {
-                        $newHash = password_hash($password, PASSWORD_DEFAULT);
+
+                        $newHash = password_hash(
+                            $password,
+                            PASSWORD_DEFAULT
+                        );
 
                         if ($newHash === false) {
-                            throw new RuntimeException('Password hash update failed.');
+                            throw new RuntimeException(
+                                'Password hash update failed.'
+                            );
                         }
 
                         $updateHash = $pdo->prepare(
@@ -92,13 +122,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                         $updateHash->execute([
                             'password_hash' => $newHash,
-                            'id' => $user['id'],
+                            'id' => (int) $user['id'],
                         ]);
                     }
 
                     /*
-                    | Start a fresh authenticated session.
+                    |--------------------------------------------------------------------------
+                    | CREATE AUTHENTICATED SESSION
+                    |--------------------------------------------------------------------------
                     */
+
                     session_regenerate_id(true);
 
                     $_SESSION['user_id'] = (int) $user['id'];
@@ -110,11 +143,69 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 
                     /*
-                    | Route users according to role and saved preference.
+                    |--------------------------------------------------------------------------
+                    | CHECK DEVELOPER AND PRESIDENT ASSIGNMENTS FIRST
+                    |--------------------------------------------------------------------------
                     */
+
+                    $leadershipStatement = $pdo->prepare(
+                        'SELECT leadership_position
+                         FROM foxify_leadership
+                         WHERE user_id = :user_id
+                         LIMIT 1'
+                    );
+
+                    $leadershipStatement->execute([
+                        'user_id' => (int) $user['id'],
+                    ]);
+
+                    $leadershipPosition = $leadershipStatement->fetchColumn();
+
+                    if ($leadershipPosition === 'developer') {
+                        foxify_redirect('../developer/index.php');
+                    }
+
+                    if ($leadershipPosition === 'president') {
+                        foxify_redirect('../president/index.php');
+                    }
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | REGULAR ADMINISTRATOR
+                    |--------------------------------------------------------------------------
+                    */
+
                     if ($user['role'] === 'admin') {
                         foxify_redirect('../admin/index.php');
                     }
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | AUTHORIZED ORDER MANAGER
+                    |--------------------------------------------------------------------------
+                    */
+
+                    $managerStatement = $pdo->prepare(
+                        "SELECT 1
+                         FROM foxify_order_manager_permissions
+                         WHERE user_id = :user_id
+                           AND status = 'active'
+                         LIMIT 1"
+                    );
+
+                    $managerStatement->execute([
+                        'user_id' => (int) $user['id'],
+                    ]);
+
+                    if ($managerStatement->fetchColumn()) {
+                        foxify_redirect('../order-manager/index.php');
+                    }
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | REGULAR STUDENT SHOPPING FLOW
+                    |--------------------------------------------------------------------------
+                    */
 
                     if ($user['preferred_org'] === null) {
                         foxify_redirect('../shop/select-organization.php');
@@ -123,15 +214,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     foxify_redirect('../shop/index.php');
                 }
 
-                // Keep the message consistent for invalid credentials and disabled accounts.
+                // Invalid credentials or inactive account.
                 $error = 'Email/student ID or password is incorrect.';
+
             } catch (PDOException $exception) {
+
                 error_log(
                     'Foxify login database error: ' . $exception->getMessage()
                 );
 
                 $error = 'We could not sign you in right now. Please try again later.';
+
             } catch (RuntimeException $exception) {
+
                 error_log(
                     'Foxify login error: ' . $exception->getMessage()
                 );
@@ -142,12 +237,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$message = $error !== '' ? $error : $successMessage;
+$message = $error !== ''
+    ? $error
+    : (is_string($successMessage) ? $successMessage : '');
+
 $messageState = $error !== ''
     ? 'error'
-    : ($successMessage !== '' ? 'success' : '');
+    : ($message !== '' ? 'success' : '');
 
 ?>
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
