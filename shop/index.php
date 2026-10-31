@@ -1186,10 +1186,10 @@ if (is_array($shopFlash)) {
 
                     </div>
 
-                    <p class="cart-summary-note">
-                        Shipping fees and checkout will be calculated
-                        during the ordering process.
-                    </p>
+                   <p class="cart-summary-note">
+    No shipping fees. Pay the Order Manager in cash
+    and collect your merchandise directly.
+</p>
 
                     <a
                         href="index.php"
@@ -1199,9 +1199,13 @@ if (is_array($shopFlash)) {
                         <span aria-hidden="true">→</span>
                     </a>
 
-                    <p class="cart-checkout-notice">
-                        CHECKOUT COMING NEXT
-                    </p>
+                    <a
+    href="checkout.php"
+    class="shop-primary-button cart-checkout-button"
+>
+    PROCEED TO CHECKOUT
+    <span aria-hidden="true">→</span>
+</a>
 
                 </aside>
 
