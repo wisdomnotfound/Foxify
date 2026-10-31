@@ -73,6 +73,28 @@ $organization = $organizations[$preferredOrg];
 $_SESSION['preferred_org'] = $preferredOrg;
 
 /*
+ * --------------------------------------------------------------------------
+ * | LOAD ORGANIZATION PRODUCTS
+ * --------------------------------------------------------------------------
+ */
+
+$productStatement = $pdo->prepare(
+    "SELECT id, product_name, description, price, category, organization,
+            image, stock_quantity, status
+     FROM foxify_products
+     WHERE organization = :organization
+       AND status = 'available'
+       AND stock_quantity > 0
+     ORDER BY created_at DESC, id DESC"
+);
+
+$productStatement->execute([
+    'organization' => $preferredOrg,
+]);
+
+$organizationProducts = $productStatement->fetchAll();
+
+/*
 |--------------------------------------------------------------------------
 | VALIDATE SHOP SECTION
 |--------------------------------------------------------------------------
@@ -115,7 +137,7 @@ unset($_SESSION['flash_success']);
 
     <title>FOXIFY — <?= foxify_e($organization['name']) ?></title>
 
-    <link rel="stylesheet" href="shop.css">
+    <link rel="stylesheet" href="shop.css?v=2">
 </head>
 
 <body class="shop-body">
@@ -273,22 +295,73 @@ unset($_SESSION['flash_success']);
                 </div>
 
 
-                <div class="shop-empty-state">
+                <?php if ($organizationProducts !== []): ?>
 
-                    <span class="empty-state-index">CATALOG / 01</span>
+                    <div class="organization-product-grid">
 
-                    <h3>
-                        Your organization store is ready.
-                    </h3>
+                        <?php foreach ($organizationProducts as $product): ?>
 
-                    <p>
-                        The store is connected to your saved organization.
-                        Organization-specific products, prices, sizes,
-                        and stock will appear here when the product
-                        catalog and admin product management are connected.
-                    </p>
+                            <article class="organization-product-card">
 
-                </div>
+                                <div class="organization-product-image">
+                                    <?php if (!empty($product['image'])): ?>
+                                        <img
+                                            src="../images/products/<?= foxify_e($product['image']) ?>"
+                                            alt="<?= foxify_e($product['product_name']) ?>"
+                                            loading="lazy"
+                                        >
+                                    <?php else: ?>
+                                        <div class="organization-product-no-image">
+                                            <?= foxify_e($preferredOrg) ?>
+                                        </div>
+                                    <?php endif; ?>
+                                </div>
+
+                                <div class="organization-product-info">
+
+                                    <div class="organization-product-topline">
+                                        <span><?= foxify_e($product['organization']) ?> / <?= foxify_e($product['category']) ?></span>
+                                        <span><?= (int) $product['stock_quantity'] ?> IN STOCK</span>
+                                    </div>
+
+                                    <h3><?= foxify_e($product['product_name']) ?></h3>
+
+                                    <?php if (!empty($product['description'])): ?>
+                                        <p><?= foxify_e($product['description']) ?></p>
+                                    <?php endif; ?>
+
+                                    <div class="organization-product-bottom">
+                                        <strong>₱<?= number_format((float) $product['price'], 2) ?></strong>
+                                        <span>AVAILABLE</span>
+                                    </div>
+
+                                </div>
+
+                            </article>
+
+                        <?php endforeach; ?>
+
+                    </div>
+
+                <?php else: ?>
+
+                    <div class="shop-empty-state">
+
+                        <span class="empty-state-index">CATALOG / 01</span>
+
+                        <h3>
+                            No <?= foxify_e($preferredOrg) ?> merchandise yet.
+                        </h3>
+
+                        <p>
+                            Products assigned to <?= foxify_e($organization['name']) ?>
+                            will appear here automatically when they are available
+                            and have stock.
+                        </p>
+
+                    </div>
+
+                <?php endif; ?>
 
             </section>
 
