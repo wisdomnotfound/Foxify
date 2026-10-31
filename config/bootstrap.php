@@ -58,15 +58,19 @@ try {
             PDO::ATTR_EMULATE_PREPARES => false,
         ]
     );
+
 } catch (PDOException $exception) {
-    error_log('Foxify database connection failed.');
+    error_log(
+        'Foxify database connection failed: ' . $exception->getMessage()
+    );
 
     http_response_code(500);
 
     exit(
-        'Foxify is temporarily unavailable. Please try again later.'
+        'FOXIFY is temporarily unavailable. Please try again later.'
     );
 }
+
 
 
 /*
