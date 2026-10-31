@@ -225,13 +225,93 @@ if (
 
 /*
 |--------------------------------------------------------------------------
-| SUCCESS MESSAGE
+| CART DATA
 |--------------------------------------------------------------------------
 */
 
-$flashMessage = $_SESSION['flash_success'] ?? '';
-unset($_SESSION['flash_success']);
+// Get the current user's cart.
+$cartStatement = $pdo->prepare(
+    'SELECT id
+     FROM foxify_carts
+     WHERE user_id = :user_id
+     LIMIT 1'
+);
 
+$cartStatement->execute([
+    'user_id' => (int) $user['id'],
+]);
+
+$cartId = $cartStatement->fetchColumn();
+
+$cartId = $cartId !== false ? (int) $cartId : null;
+
+// Load cart items.
+$cartItems = [];
+
+if ($cartId !== null) {
+    $cartStatement = $pdo->prepare(
+        'SELECT
+            ci.id AS cart_item_id,
+            ci.product_id,
+            ci.variant_id,
+            ci.quantity,
+            ci.unit_price,
+            p.product_name,
+            p.category,
+            p.image,
+            pv.size
+
+         FROM foxify_cart_items ci
+
+         INNER JOIN foxify_products p
+            ON p.id = ci.product_id
+
+         LEFT JOIN foxify_product_variants pv
+            ON pv.id = ci.variant_id
+
+         WHERE ci.cart_id = :cart_id
+
+         ORDER BY ci.created_at DESC'
+    );
+
+    $cartStatement->execute([
+        'cart_id' => $cartId,
+    ]);
+
+    $cartItems = $cartStatement->fetchAll();
+}
+
+$cartCount = array_sum(
+    array_map(
+        static fn(array $item): int => (int) $item['quantity'],
+        $cartItems
+    )
+);
+
+$cartSubtotal = 0;
+
+foreach ($cartItems as $item) {
+    $cartSubtotal +=
+        (float) $item['unit_price'] *
+        (int) $item['quantity'];
+}
+
+/*
+|--------------------------------------------------------------------------
+| SHOP FLASH MESSAGE
+|--------------------------------------------------------------------------
+*/
+
+$shopFlash = $_SESSION['shop_flash'] ?? null;
+unset($_SESSION['shop_flash']);
+
+$flashMessage = '';
+$flashType = 'success';
+
+if (is_array($shopFlash)) {
+    $flashMessage = (string) ($shopFlash['message'] ?? '');
+    $flashType = (string) ($shopFlash['type'] ?? 'success');
+}
 ?>
 
 <!DOCTYPE html>
@@ -280,21 +360,20 @@ unset($_SESSION['flash_success']);
     >
 
         <a
-            href="index.php?section=cart"
-            class="<?= $section === 'cart' ? 'is-active' : '' ?>"
-            <?= $section === 'cart'
-                ? 'aria-current="page"'
-                : '' ?>
-        >
-            <span
-                class="nav-icon"
-                aria-hidden="true"
-            >
-                □
-            </span>
+    href="index.php?section=cart"
+    class="<?= $section === 'cart' ? 'is-active' : '' ?>"
+    <?= $section === 'cart'
+        ? 'aria-current="page"'
+        : '' ?>
+>
+    <span class="nav-icon" aria-hidden="true">□</span>
 
-            My Cart
-        </a>
+    My Cart
+
+    <span class="cart-count">
+        <?= (int) $cartCount ?>
+    </span>
+</a>
 
         <a
             href="index.php?section=orders"
@@ -607,18 +686,100 @@ unset($_SESSION['flash_success']);
 
                                 <div class="organization-product-bottom">
 
-                                    <strong>
-                                        ₱<?= number_format(
-                                            (float) $product['price'],
-                                            2
-                                        ) ?>
-                                    </strong>
+    <strong>
+        ₱<?= number_format(
+            (float) $product['price'],
+            2
+        ) ?>
+    </strong>
 
-                                    <span>
-                                        AVAILABLE
-                                    </span>
+    <span>
+        AVAILABLE
+    </span>
 
-                                </div>
+</div>
+
+<form
+    class="add-to-cart-form"
+    action="cart-actions.php"
+    method="post"
+>
+
+    <input
+        type="hidden"
+        name="csrf_token"
+        value="<?= foxify_e(foxify_csrf_token()) ?>"
+    >
+
+    <input
+        type="hidden"
+        name="action"
+        value="add"
+    >
+
+    <input
+        type="hidden"
+        name="product_id"
+        value="<?= $productId ?>"
+    >
+
+    <?php if ($isUniform && $hasVariants): ?>
+
+        <?php
+        $availableVariants = array_filter(
+            $variants,
+            static fn(array $variant): bool =>
+                (int) $variant['stock_quantity'] > 0
+        );
+        ?>
+
+        <label for="size-<?= $productId ?>">
+            SELECT SIZE
+        </label>
+
+        <select
+            id="size-<?= $productId ?>"
+            name="variant_id"
+            required
+        >
+
+            <option value="">
+                Choose your size
+            </option>
+
+            <?php foreach ($availableVariants as $variant): ?>
+
+                <option value="<?= (int) $variant['id'] ?>">
+                    <?= foxify_e($variant['size']) ?>
+                    — <?= (int) $variant['stock_quantity'] ?> available
+                </option>
+
+            <?php endforeach; ?>
+
+        </select>
+
+    <?php endif; ?>
+
+    <label for="quantity-<?= $productId ?>">
+        QUANTITY
+    </label>
+
+    <input
+        id="quantity-<?= $productId ?>"
+        type="number"
+        name="quantity"
+        value="1"
+        min="1"
+        max="<?= (int) $product['display_stock'] ?>"
+        required
+    >
+
+    <button type="submit">
+        ADD TO CART
+        <span aria-hidden="true">+</span>
+    </button>
+
+</form>
 
                             </div>
 
@@ -804,17 +965,249 @@ unset($_SESSION['flash_success']);
         </section>
 
 
-    <?php elseif ($section === 'cart'): ?>
+    
+<?php elseif ($section === 'cart'): ?>
 
-        <section class="account-section">
+    <!-- SHOPPING CART -->
 
-            <p class="shop-eyebrow">
-                FOXIFY / YOUR ITEMS
-            </p>
+    <section class="account-section cart-page">
 
-            <h1>
-                MY CART<span>.</span>
-            </h1>
+        <p class="shop-eyebrow">
+            FOXIFY / YOUR ITEMS
+        </p>
+
+        <h1>
+            MY CART<span>.</span>
+        </h1>
+
+        <p class="section-description">
+            Review your selected merchandise before proceeding.
+        </p>
+
+        <?php if ($cartItems !== []): ?>
+
+            <div class="cart-layout">
+
+                <div class="cart-items-list">
+
+                    <?php foreach ($cartItems as $item): ?>
+
+                        <?php
+                        $itemTotal =
+                            (float) $item['unit_price'] *
+                            (int) $item['quantity'];
+                        ?>
+
+                        <article class="cart-item">
+
+                            <div class="cart-item-image">
+
+                                <?php if (!empty($item['image'])): ?>
+
+                                    <img
+                                        src="../images/products/<?= foxify_e($item['image']) ?>"
+                                        alt="<?= foxify_e($item['product_name']) ?>"
+                                    >
+
+                                <?php else: ?>
+
+                                    <div class="organization-product-no-image">
+                                        FOXIFY
+                                    </div>
+
+                                <?php endif; ?>
+
+                            </div>
+
+                            <div class="cart-item-details">
+
+                                <p class="product-code">
+                                    <?= foxify_e($item['category']) ?>
+                                </p>
+
+                                <h3>
+                                    <?= foxify_e($item['product_name']) ?>
+                                </h3>
+
+                                <?php if ($item['variant_id'] !== null): ?>
+
+                                    <p class="cart-item-size">
+                                        SIZE:
+                                        <strong>
+                                            <?= foxify_e($item['size'] ?? 'Unknown') ?>
+                                        </strong>
+                                    </p>
+
+                                <?php endif; ?>
+
+                                <p class="cart-item-price">
+                                    ₱<?= number_format(
+                                        (float) $item['unit_price'],
+                                        2
+                                    ) ?>
+                                    each
+                                </p>
+
+                                <div class="cart-item-actions">
+
+                                    <form
+                                        action="cart-actions.php"
+                                        method="post"
+                                        class="cart-update-form"
+                                    >
+
+                                        <input
+                                            type="hidden"
+                                            name="csrf_token"
+                                            value="<?= foxify_e(foxify_csrf_token()) ?>"
+                                        >
+
+                                        <input
+                                            type="hidden"
+                                            name="action"
+                                            value="update"
+                                        >
+
+                                        <input
+                                            type="hidden"
+                                            name="item_id"
+                                            value="<?= (int) $item['cart_item_id'] ?>"
+                                        >
+
+                                        <label
+                                            for="cart-quantity-<?= (int) $item['cart_item_id'] ?>"
+                                        >
+                                            QTY
+                                        </label>
+
+                                        <input
+                                            id="cart-quantity-<?= (int) $item['cart_item_id'] ?>"
+                                            type="number"
+                                            name="quantity"
+                                            value="<?= (int) $item['quantity'] ?>"
+                                            min="1"
+                                            max="999"
+                                            required
+                                        >
+
+                                        <button type="submit">
+                                            UPDATE
+                                        </button>
+
+                                    </form>
+
+                                    <form
+                                        action="cart-actions.php"
+                                        method="post"
+                                        class="cart-remove-form"
+                                        onsubmit="return confirm('Remove this item from your cart?');"
+                                    >
+
+                                        <input
+                                            type="hidden"
+                                            name="csrf_token"
+                                            value="<?= foxify_e(foxify_csrf_token()) ?>"
+                                        >
+
+                                        <input
+                                            type="hidden"
+                                            name="action"
+                                            value="remove"
+                                        >
+
+                                        <input
+                                            type="hidden"
+                                            name="item_id"
+                                            value="<?= (int) $item['cart_item_id'] ?>"
+                                        >
+
+                                        <button type="submit">
+                                            REMOVE
+                                        </button>
+
+                                    </form>
+
+                                </div>
+
+                            </div>
+
+                            <div class="cart-item-total">
+
+                                <span>
+                                    ITEM TOTAL
+                                </span>
+
+                                <strong>
+                                    ₱<?= number_format($itemTotal, 2) ?>
+                                </strong>
+
+                            </div>
+
+                        </article>
+
+                    <?php endforeach; ?>
+
+                </div>
+
+
+                <!-- CART SUMMARY -->
+
+                <aside class="cart-summary">
+
+                    <p class="shop-eyebrow">
+                        ORDER SUMMARY
+                    </p>
+
+                    <h2>
+                        SUMMARY<span>.</span>
+                    </h2>
+
+                    <div class="cart-summary-row">
+
+                        <span>
+                            TOTAL ITEMS
+                        </span>
+
+                        <strong>
+                            <?= (int) $cartCount ?>
+                        </strong>
+
+                    </div>
+
+                    <div class="cart-summary-row cart-subtotal-row">
+
+                        <span>
+                            SUBTOTAL
+                        </span>
+
+                        <strong>
+                            ₱<?= number_format($cartSubtotal, 2) ?>
+                        </strong>
+
+                    </div>
+
+                    <p class="cart-summary-note">
+                        Shipping fees and checkout will be calculated
+                        during the ordering process.
+                    </p>
+
+                    <a
+                        href="index.php"
+                        class="shop-primary-button cart-continue-button"
+                    >
+                        CONTINUE SHOPPING
+                        <span aria-hidden="true">→</span>
+                    </a>
+
+                    <p class="cart-checkout-notice">
+                        CHECKOUT COMING NEXT
+                    </p>
+
+                </aside>
+
+            </div>
+
+        <?php else: ?>
 
             <div class="shop-empty-state">
 
@@ -823,26 +1216,27 @@ unset($_SESSION['flash_success']);
                 </span>
 
                 <h3>
-                    Your cart module is next.
+                    Your cart is empty.
                 </h3>
 
                 <p>
-                    Cart storage, quantity updates, size selections,
-                    stock validation, and totals will be implemented
-                    when we connect the product catalog.
+                    Explore your organization's merchandise
+                    and add something to your collection.
                 </p>
+
+                <a
+                    class="shop-primary-button"
+                    href="index.php"
+                >
+                    BROWSE MERCHANDISE
+                    <span aria-hidden="true">→</span>
+                </a>
 
             </div>
 
-            <a
-                class="shop-secondary-button"
-                href="index.php"
-            >
-                CONTINUE BROWSING
-                <span aria-hidden="true">→</span>
-            </a>
+        <?php endif; ?>
 
-        </section>
+    </section>
 
 
     <?php elseif ($section === 'orders'): ?>
