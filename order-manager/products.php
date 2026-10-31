@@ -1,3 +1,4 @@
+
 <?php
 
 require_once __DIR__ . '/../config/bootstrap.php';
@@ -33,23 +34,62 @@ unset($_SESSION['flash_success']);
 $errorMessage = $_SESSION['flash_error'] ?? null;
 unset($_SESSION['flash_error']);
 
+// Get every product and calculate its inventory.
+// Products with size variants use the sum of their variant stock.
+// Products without variants use their regular stock_quantity.
 $statement = $pdo->query(
     'SELECT
-        id,
-        product_name,
-        description,
-        price,
-        category,
-        organization,
-        stock_quantity,
-        status,
-        created_at,
-        updated_at
-     FROM foxify_products
-     ORDER BY created_at DESC, id DESC'
+        p.id,
+        p.product_name,
+        p.description,
+        p.price,
+        p.category,
+        p.organization,
+        p.stock_quantity,
+        p.status,
+        p.created_at,
+        p.updated_at,
+        CASE
+            WHEN variant_totals.product_id IS NOT NULL
+                THEN variant_totals.total_stock
+            ELSE p.stock_quantity
+        END AS display_stock,
+        CASE
+            WHEN variant_totals.product_id IS NOT NULL
+                THEN 1
+            ELSE 0
+        END AS has_variants
+     FROM foxify_products p
+     LEFT JOIN (
+        SELECT
+            product_id,
+            SUM(stock_quantity) AS total_stock
+        FROM foxify_product_variants
+        GROUP BY product_id
+     ) AS variant_totals
+        ON variant_totals.product_id = p.id
+     ORDER BY p.created_at DESC, p.id DESC'
 );
 
-$products = $statement->fetchAll();
+$products = $statement->fetchAll(PDO::FETCH_ASSOC);
+
+$totalProducts = count($products);
+$availableProducts = 0;
+$unavailableProducts = 0;
+$totalUnits = 0;
+
+foreach ($products as $product) {
+
+    $stock = (int) $product['display_stock'];
+
+    $totalUnits += $stock;
+
+    if ($product['status'] === 'available') {
+        $availableProducts++;
+    } else {
+        $unavailableProducts++;
+    }
+}
 
 ?>
 <!DOCTYPE html>
@@ -87,10 +127,7 @@ $products = $statement->fetchAll();
         <span>/ ORDER MANAGER</span>
     </div>
 
-    <form
-        action="../logout.php"
-        method="POST"
-    >
+    <form action="../logout.php" method="POST">
 
         <input
             type="hidden"
@@ -108,14 +145,14 @@ $products = $statement->fetchAll();
 
 <main class="shop-main">
 
-    <section class="shop-section">
+    <section class="shop-section products-management">
 
         <div class="section-heading">
 
             <div>
 
                 <p class="eyebrow">
-                    ORDER MANAGER
+                    ORDER MANAGER / INVENTORY
                 </p>
 
                 <h1>
@@ -123,7 +160,7 @@ $products = $statement->fetchAll();
                 </h1>
 
                 <p>
-                    Manage FOXIFY merchandise products.
+                    Manage FOXIFY merchandise, pricing, and inventory.
                 </p>
 
             </div>
@@ -132,14 +169,66 @@ $products = $statement->fetchAll();
                 href="add-product.php"
                 class="shop-button"
             >
-                Add Product
+                + Add Product
             </a>
+
+        </div>
+
+        <div class="product-summary-grid">
+
+            <article class="product-summary-card">
+
+                <span class="summary-label">
+                    TOTAL PRODUCTS
+                </span>
+
+                <strong>
+                    <?= $totalProducts ?>
+                </strong>
+
+            </article>
+
+            <article class="product-summary-card">
+
+                <span class="summary-label">
+                    AVAILABLE
+                </span>
+
+                <strong class="summary-available">
+                    <?= $availableProducts ?>
+                </strong>
+
+            </article>
+
+            <article class="product-summary-card">
+
+                <span class="summary-label">
+                    UNAVAILABLE
+                </span>
+
+                <strong class="summary-unavailable">
+                    <?= $unavailableProducts ?>
+                </strong>
+
+            </article>
+
+            <article class="product-summary-card">
+
+                <span class="summary-label">
+                    TOTAL STOCK UNITS
+                </span>
+
+                <strong>
+                    <?= number_format($totalUnits) ?>
+                </strong>
+
+            </article>
 
         </div>
 
         <?php if ($successMessage !== null): ?>
 
-            <div class="shop-card">
+            <div class="product-notice product-notice-success">
                 <?= foxify_e($successMessage) ?>
             </div>
 
@@ -147,36 +236,50 @@ $products = $statement->fetchAll();
 
         <?php if ($errorMessage !== null): ?>
 
-            <div class="shop-card">
+            <div class="product-notice product-notice-error">
                 <?= foxify_e($errorMessage) ?>
             </div>
 
         <?php endif; ?>
 
+        <div class="products-list-heading">
+
+            <div>
+                <h2>Product Inventory</h2>
+
+                <p>
+                    <?= $totalProducts ?>
+                    <?= $totalProducts === 1 ? 'product' : 'products' ?>
+                    registered in FOXIFY.
+                </p>
+            </div>
+
+        </div>
+
         <?php if (empty($products)): ?>
 
-            <div class="shop-card">
+            <div class="shop-card products-empty-state">
 
                 <h2>
                     No products yet
                 </h2>
 
                 <p>
-                    Add your first FOXIFY merchandise product.
+                    Add your first FOXIFY merchandise product to get started.
                 </p>
 
                 <a
                     href="add-product.php"
                     class="shop-button"
                 >
-                    Add Product
+                    + Add Product
                 </a>
 
             </div>
 
         <?php else: ?>
 
-            <div class="shop-card">
+            <div class="shop-card products-table-card">
 
                 <div class="product-table-wrapper">
 
@@ -186,33 +289,13 @@ $products = $statement->fetchAll();
 
                             <tr>
 
-                                <th>
-                                    Product
-                                </th>
-
-                                <th>
-                                    Category
-                                </th>
-
-                                <th>
-                                    Organization
-                                </th>
-
-                                <th>
-                                    Price
-                                </th>
-
-                                <th>
-                                    Stock
-                                </th>
-
-                                <th>
-                                    Status
-                                </th>
-
-                                <th>
-                                    Actions
-                                </th>
+                                <th>Product</th>
+                                <th>Category</th>
+                                <th>Organization</th>
+                                <th>Price</th>
+                                <th>Stock</th>
+                                <th>Status</th>
+                                <th>Actions</th>
 
                             </tr>
 
@@ -222,9 +305,18 @@ $products = $statement->fetchAll();
 
                         <?php foreach ($products as $product): ?>
 
+                            <?php
+                                $stock = (int) $product['display_stock'];
+                                $isAvailable = $product['status'] === 'available';
+
+                                $organizationClass = strtolower(
+                                    $product['organization']
+                                );
+                            ?>
+
                             <tr>
 
-                                <td>
+                                <td class="product-name-cell">
 
                                     <strong>
                                         <?= foxify_e($product['product_name']) ?>
@@ -241,65 +333,95 @@ $products = $statement->fetchAll();
                                 </td>
 
                                 <td>
-                                    <?= foxify_e($product['category']) ?>
+                                    <span class="product-category">
+                                        <?= foxify_e($product['category']) ?>
+                                    </span>
                                 </td>
 
                                 <td>
-                                    <?= foxify_e($product['organization']) ?>
+
+                                    <span class="organization-badge organization-<?= foxify_e($organizationClass) ?>">
+                                        <?= foxify_e($product['organization']) ?>
+                                    </span>
+
                                 </td>
 
-                                <td>
+                                <td class="product-price">
                                     ₱<?= number_format((float) $product['price'], 2) ?>
                                 </td>
 
                                 <td>
-                                    <?= (int) $product['stock_quantity'] ?>
+
+                                    <div class="product-stock-cell">
+
+                                        <strong class="<?= $stock > 0 ? 'stock-positive' : 'stock-zero' ?>">
+                                            <?= number_format($stock) ?>
+                                        </strong>
+
+                                        <small>
+                                            <?= (int) $product['has_variants'] === 1
+                                                ? 'Across all sizes'
+                                                : 'Units'
+                                            ?>
+                                        </small>
+
+                                    </div>
+
                                 </td>
 
                                 <td>
 
-                                    <?= $product['status'] === 'available'
-                                        ? 'Available'
-                                        : 'Unavailable'
-                                    ?>
+                                    <span class="product-status <?= $isAvailable
+                                        ? 'status-available'
+                                        : 'status-unavailable'
+                                    ?>">
+                                        <?= $isAvailable
+                                            ? 'Available'
+                                            : 'Unavailable'
+                                        ?>
+                                    </span>
 
                                 </td>
 
                                 <td>
 
-                                    <a
-                                        href="edit-product.php?id=<?= (int) $product['id'] ?>"
-                                        class="shop-button"
-                                    >
-                                        Edit
-                                    </a>
+                                    <div class="product-actions">
 
-                                    <form
-                                        action="delete-product.php"
-                                        method="POST"
-                                        style="display:inline;"
-                                    >
+                                        <a
+                                            href="edit-product.php?id=<?= (int) $product['id'] ?>"
+                                            class="product-action-edit"
+                                        >
+                                            Edit
+                                        </a>
 
-                                        <input
-                                            type="hidden"
-                                            name="csrf_token"
-                                            value="<?= foxify_e(foxify_csrf_token()) ?>"
+                                        <form
+                                            action="delete-product.php"
+                                            method="POST"
+                                            onsubmit="return confirm('Are you sure you want to delete this product? This action cannot be undone.');"
                                         >
 
-                                        <input
-                                            type="hidden"
-                                            name="id"
-                                            value="<?= (int) $product['id'] ?>"
-                                        >
+                                            <input
+                                                type="hidden"
+                                                name="csrf_token"
+                                                value="<?= foxify_e(foxify_csrf_token()) ?>"
+                                            >
 
-                                        <button
-                                            type="submit"
-                                            onclick="return confirm('Delete this product?');"
-                                        >
-                                            Delete
-                                        </button>
+                                            <input
+                                                type="hidden"
+                                                name="id"
+                                                value="<?= (int) $product['id'] ?>"
+                                            >
 
-                                    </form>
+                                            <button
+                                                type="submit"
+                                                class="product-action-delete"
+                                            >
+                                                Delete
+                                            </button>
+
+                                        </form>
+
+                                    </div>
 
                                 </td>
 

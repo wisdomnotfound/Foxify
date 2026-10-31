@@ -1188,3 +1188,93 @@ input:focus-visible {
         animation-iteration-count: 1 !important;
     }
 }
+/* ==========================================================================
+   PRODUCT SIZE AVAILABILITY
+   ========================================================================== */
+
+.product-size-section {
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(244, 238, 232, 0.10);
+}
+
+.product-size-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 10px;
+    color: var(--muted, #a29a93);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.product-size-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 7px;
+}
+
+.product-size-item {
+    min-width: 0;
+    padding: 10px 6px;
+    border: 1px solid rgba(244, 238, 232, 0.12);
+    background: rgba(244, 238, 232, 0.025);
+    text-align: center;
+    transition:
+        border-color 0.2s ease,
+        background 0.2s ease,
+        transform 0.2s ease;
+}
+
+.product-size-item strong {
+    display: block;
+    margin-bottom: 5px;
+    color: var(--cream, #f4eee8);
+    font-size: 0.82rem;
+    letter-spacing: 0.08em;
+}
+
+.product-size-item span {
+    display: block;
+    color: var(--muted, #a29a93);
+    font-size: 0.58rem;
+    line-height: 1.25;
+    text-transform: uppercase;
+}
+
+.product-size-item.is-in-stock {
+    border-color: rgba(242, 103, 34, 0.28);
+}
+
+.product-size-item.is-in-stock:hover {
+    border-color: rgba(242, 103, 34, 0.65);
+    background: rgba(242, 103, 34, 0.07);
+    transform: translateY(-2px);
+}
+
+.product-size-item.is-in-stock span {
+    color: var(--cream, #f4eee8);
+}
+
+.product-size-item.is-out-of-stock {
+    opacity: 0.42;
+}
+
+.product-size-item.is-out-of-stock strong {
+    text-decoration: line-through;
+}
+
+.product-size-item.is-out-of-stock span {
+    color: var(--muted, #a29a93);
+}
+
+@media (max-width: 600px) {
+
+    .product-size-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+}

@@ -1,3 +1,4 @@
+
 <?php
 
 require_once __DIR__ . '/../config/bootstrap.php';
@@ -64,6 +65,26 @@ if (!is_array($product)) {
     foxify_redirect('products.php');
 }
 
+$sizes = ['S', 'M', 'L', 'XL', 'XXL'];
+
+$variantStatement = $pdo->prepare(
+    'SELECT size, stock_quantity
+     FROM foxify_product_variants
+     WHERE product_id = :product_id'
+);
+
+$variantStatement->execute([
+    'product_id' => $productId,
+]);
+
+$existingVariants = [];
+
+foreach ($variantStatement->fetchAll(PDO::FETCH_ASSOC) as $variant) {
+    $existingVariants[$variant['size']] = (int) $variant['stock_quantity'];
+}
+
+$hasVariants = !empty($existingVariants);
+
 $errors = [];
 
 $productName = $product['product_name'];
@@ -71,8 +92,14 @@ $description = $product['description'] ?? '';
 $price = $product['price'];
 $category = $product['category'];
 $organization = $product['organization'];
-$stockQuantity = $product['stock_quantity'];
+$stockQuantity = (string) $product['stock_quantity'];
 $status = $product['status'];
+
+$variantStocks = [];
+
+foreach ($sizes as $size) {
+    $variantStocks[$size] = $existingVariants[$size] ?? 0;
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
@@ -87,6 +114,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $organization = trim($_POST['organization'] ?? '');
     $stockQuantity = trim($_POST['stock_quantity'] ?? '');
     $status = trim($_POST['status'] ?? 'available');
+
+    $isUniform = strtolower($category) === 'uniform';
 
     if ($productName === '') {
         $errors[] = 'Product name is required.';
@@ -108,16 +137,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'Select a valid organization.';
     }
 
-    if (
-        $stockQuantity === '' ||
-        filter_var(
-            $stockQuantity,
-            FILTER_VALIDATE_INT,
-            ['options' => ['min_range' => 0]]
-        ) === false
-    ) {
-        $errors[] =
-            'Stock quantity must be a whole number of 0 or greater.';
+    if ($isUniform) {
+
+        $submittedStocks = $_POST['variant_stock'] ?? [];
+
+        foreach ($sizes as $size) {
+
+            $value = trim((string) ($submittedStocks[$size] ?? ''));
+
+            if (
+                $value === '' ||
+                filter_var(
+                    $value,
+                    FILTER_VALIDATE_INT,
+                    ['options' => ['min_range' => 0]]
+                ) === false
+            ) {
+                $errors[] = "Stock for size {$size} must be a whole number of 0 or greater.";
+                continue;
+            }
+
+            $variantStocks[$size] = (int) $value;
+        }
+
+    } else {
+
+        if (
+            $stockQuantity === '' ||
+            filter_var(
+                $stockQuantity,
+                FILTER_VALIDATE_INT,
+                ['options' => ['min_range' => 0]]
+            ) === false
+        ) {
+            $errors[] = 'Stock quantity must be a whole number of 0 or greater.';
+        }
     }
 
     if (!in_array($status, ['available', 'unavailable'], true)) {
@@ -126,44 +180,101 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (empty($errors)) {
 
-        $updateStatement = $pdo->prepare(
-            'UPDATE foxify_products
-             SET
-                product_name = :product_name,
-                description = :description,
-                price = :price,
-                category = :category,
-                organization = :organization,
-                stock_quantity = :stock_quantity,
-                status = :status
-             WHERE id = :id
-             LIMIT 1'
-        );
+        try {
 
-        $updateStatement->execute([
-            'product_name' => $productName,
-            'description' => $description !== ''
-                ? $description
-                : null,
-            'price' => number_format(
-                (float) $price,
-                2,
-                '.',
-                ''
-            ),
-            'category' => $category,
-            'organization' => $organization,
-            'stock_quantity' => (int) $stockQuantity,
-            'status' => $status,
-            'id' => $productId,
-        ]);
+            $pdo->beginTransaction();
 
-        $_SESSION['flash_success'] =
-            'Product updated successfully.';
+            $updateStatement = $pdo->prepare(
+                'UPDATE foxify_products
+                 SET
+                    product_name = :product_name,
+                    description = :description,
+                    price = :price,
+                    category = :category,
+                    organization = :organization,
+                    stock_quantity = :stock_quantity,
+                    status = :status
+                 WHERE id = :id
+                 LIMIT 1'
+            );
 
-        foxify_redirect('products.php');
+            $updateStatement->execute([
+                'product_name' => $productName,
+                'description' => $description !== ''
+                    ? $description
+                    : null,
+                'price' => number_format(
+                    (float) $price,
+                    2,
+                    '.',
+                    ''
+                ),
+                'category' => $category,
+                'organization' => $organization,
+                'stock_quantity' => $isUniform
+                    ? 0
+                    : (int) $stockQuantity,
+                'status' => $status,
+                'id' => $productId,
+            ]);
+
+            if ($isUniform) {
+
+                $variantUpdate = $pdo->prepare(
+                    'INSERT INTO foxify_product_variants
+                        (product_id, size, stock_quantity)
+                     VALUES
+                        (:product_id, :size, :stock_quantity)
+                     ON DUPLICATE KEY UPDATE
+                        stock_quantity = VALUES(stock_quantity)'
+                );
+
+                foreach ($sizes as $size) {
+
+                    $variantUpdate->execute([
+                        'product_id' => $productId,
+                        'size' => $size,
+                        'stock_quantity' => $variantStocks[$size],
+                    ]);
+                }
+
+            } elseif ($hasVariants) {
+
+                $deleteVariants = $pdo->prepare(
+                    'DELETE FROM foxify_product_variants
+                     WHERE product_id = :product_id'
+                );
+
+                $deleteVariants->execute([
+                    'product_id' => $productId,
+                ]);
+            }
+
+            $pdo->commit();
+
+            $_SESSION['flash_success'] =
+                'Product updated successfully.';
+
+            foxify_redirect('products.php');
+
+        } catch (Throwable $exception) {
+
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+
+            error_log(
+                'FOXIFY product update error: ' .
+                $exception->getMessage()
+            );
+
+            $errors[] =
+                'Unable to update the product. Please try again.';
+        }
     }
 }
+
+$showVariantFields = strtolower($category) === 'uniform';
 
 ?>
 <!DOCTYPE html>
@@ -201,10 +312,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <span>/ ORDER MANAGER</span>
     </div>
 
-    <form
-        action="../logout.php"
-        method="POST"
-    >
+    <form action="../logout.php" method="POST">
 
         <input
             type="hidden"
@@ -255,9 +363,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             <div class="shop-card">
 
-                <h2>
-                    Please fix the following:
-                </h2>
+                <h2>Please fix the following:</h2>
 
                 <ul>
 
@@ -371,35 +477,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         required
                     >
 
-                        <option
-                            value="CSS"
-                            <?= $organization === 'CSS'
-                                ? 'selected'
-                                : ''
-                            ?>
-                        >
-                            CSS
-                        </option>
+                        <?php foreach (['CSS', 'FITS', 'AIMS'] as $org): ?>
 
-                        <option
-                            value="FITS"
-                            <?= $organization === 'FITS'
-                                ? 'selected'
-                                : ''
-                            ?>
-                        >
-                            FITS
-                        </option>
+                            <option
+                                value="<?= $org ?>"
+                                <?= $organization === $org ? 'selected' : '' ?>
+                            >
+                                <?= $org ?>
+                            </option>
 
-                        <option
-                            value="AIMS"
-                            <?= $organization === 'AIMS'
-                                ? 'selected'
-                                : ''
-                            ?>
-                        >
-                            AIMS
-                        </option>
+                        <?php endforeach; ?>
 
                     </select>
 
@@ -407,7 +494,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 <br>
 
-                <div>
+                <div
+                    id="regular-stock-field"
+                    <?= $showVariantFields ? 'hidden' : '' ?>
+                >
 
                     <label for="stock_quantity">
                         Stock Quantity
@@ -420,8 +510,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         min="0"
                         step="1"
                         value="<?= foxify_e($stockQuantity) ?>"
-                        required
+                        <?= $showVariantFields ? '' : 'required' ?>
                     >
+
+                </div>
+
+                <div
+                    id="variant-stock-fields"
+                    <?= $showVariantFields ? '' : 'hidden' ?>
+                >
+
+                    <h2>Uniform Stock by Size</h2>
+
+                    <p>
+                        Enter the available quantity for each uniform size.
+                    </p>
+
+                    <?php foreach ($sizes as $size): ?>
+
+                        <div>
+
+                            <label for="variant_stock_<?= $size ?>">
+                                Size <?= $size ?>
+                            </label>
+
+                            <input
+                                type="number"
+                                id="variant_stock_<?= $size ?>"
+                                name="variant_stock[<?= $size ?>]"
+                                min="0"
+                                step="1"
+                                value="<?= foxify_e($variantStocks[$size]) ?>"
+                            >
+
+                        </div>
+
+                        <br>
+
+                    <?php endforeach; ?>
 
                 </div>
 
@@ -441,20 +567,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                         <option
                             value="available"
-                            <?= $status === 'available'
-                                ? 'selected'
-                                : ''
-                            ?>
+                            <?= $status === 'available' ? 'selected' : '' ?>
                         >
                             Available
                         </option>
 
                         <option
                             value="unavailable"
-                            <?= $status === 'unavailable'
-                                ? 'selected'
-                                : ''
-                            ?>
+                            <?= $status === 'unavailable' ? 'selected' : '' ?>
                         >
                             Unavailable
                         </option>
@@ -488,6 +608,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 </footer>
 
-</body>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
 
+    const categoryInput = document.getElementById('category');
+    const regularStockField = document.getElementById('regular-stock-field');
+    const variantStockFields = document.getElementById('variant-stock-fields');
+    const regularStockInput = document.getElementById('stock_quantity');
+
+    function updateStockFields() {
+
+        const isUniform =
+            categoryInput.value.trim().toLowerCase() === 'uniform';
+
+        regularStockField.hidden = isUniform;
+        variantStockFields.hidden = !isUniform;
+
+        regularStockInput.required = !isUniform;
+
+        document.querySelectorAll('[name^="variant_stock"]').forEach(function (input) {
+            input.required = isUniform;
+        });
+    }
+
+    categoryInput.addEventListener('input', updateStockFields);
+
+    updateStockFields();
+
+});
+</script>
+
+</body>
 </html>
