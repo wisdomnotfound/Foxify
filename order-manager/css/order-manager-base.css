@@ -1,0 +1,488 @@
+/* =========================================================
+   FOXIFY — ORDER MANAGER
+   SHARED BASE STYLES
+   ========================================================= */
+
+:root {
+    --om-bg: #0d0d0d;
+    --om-surface: #151515;
+    --om-surface-2: #1b1b1b;
+    --om-surface-3: #202020;
+
+    --om-cream: #f4eee8;
+    --om-muted: #a29a93;
+    --om-muted-2: #6f6964;
+
+    --om-orange: #f26722;
+    --om-orange-light: #ff7830;
+
+    --om-green: #48d56a;
+    --om-blue: #62a5ff;
+    --om-teal: #38cfc0;
+    --om-red: #ff6565;
+
+    --om-border: rgba(244, 238, 232, 0.09);
+    --om-border-strong: rgba(244, 238, 232, 0.15);
+
+    --om-radius: 8px;
+}
+
+
+/* =========================================================
+   BASE
+   ========================================================= */
+
+.order-manager-body {
+    min-height: 100vh;
+    margin: 0;
+
+    background:
+        radial-gradient(
+            circle at 80% 0%,
+            rgba(242, 103, 34, 0.045),
+            transparent 28%
+        ),
+        var(--om-bg);
+
+    color: var(--om-cream);
+}
+
+.order-manager-body *,
+.order-manager-body *::before,
+.order-manager-body *::after {
+    box-sizing: border-box;
+}
+
+.order-manager-body a {
+    -webkit-tap-highlight-color: transparent;
+}
+
+.order-manager-body button,
+.order-manager-body input,
+.order-manager-body select,
+.order-manager-body textarea {
+    font-family: inherit;
+}
+
+
+/* =========================================================
+   HEADER
+   ========================================================= */
+
+.order-manager-body .shop-header {
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+
+    width: 100%;
+    min-height: 76px;
+
+    display: flex;
+    align-items: center;
+
+    background: rgba(13, 13, 13, 0.96);
+
+    border-bottom: 1px solid var(--om-border-strong);
+
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+}
+
+.order-manager-body .shop-header-inner {
+    width: 100%;
+    max-width: 1400px;
+    min-height: 76px;
+
+    margin: 0 auto;
+    padding: 0 40px;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 32px;
+}
+
+
+/* =========================================================
+   BRAND
+   ========================================================= */
+
+.order-manager-body .shop-brand {
+    display: inline-flex;
+    align-items: center;
+
+    gap: 10px;
+
+    color: var(--om-cream);
+    text-decoration: none;
+
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.order-manager-body .shop-brand-mark {
+    width: 32px;
+    height: 32px;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    background: var(--om-orange);
+    color: #0d0d0d;
+
+    border-radius: 3px;
+
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 16px;
+    font-weight: 900;
+}
+
+.order-manager-body .shop-brand-name {
+    color: var(--om-cream);
+
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 17px;
+    font-weight: 900;
+
+    letter-spacing: 0.08em;
+}
+
+.order-manager-body .shop-brand-divider {
+    color: var(--om-muted);
+
+    font-size: 16px;
+    margin: 0 2px;
+}
+
+.order-manager-body .shop-brand-section {
+    color: var(--om-muted);
+
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+
+    letter-spacing: 0.12em;
+}
+
+
+/* =========================================================
+   NAVIGATION
+   ========================================================= */
+
+.order-manager-body .order-manager-nav {
+    display: flex;
+    align-items: center;
+
+    gap: 28px;
+
+    margin-left: auto;
+}
+
+.order-manager-body .order-manager-nav a {
+    position: relative;
+
+    display: inline-flex;
+    align-items: center;
+
+    padding: 28px 0;
+
+    color: var(--om-muted);
+    background: transparent;
+
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+
+    text-decoration: none;
+
+    transition:
+        color 0.2s ease,
+        opacity 0.2s ease;
+}
+
+.order-manager-body .order-manager-nav a:hover {
+    color: var(--om-cream);
+}
+
+.order-manager-body .order-manager-nav a.active {
+    color: var(--om-orange);
+}
+
+.order-manager-body .order-manager-nav a.active::after {
+    content: "";
+
+    position: absolute;
+
+    left: 0;
+    right: 0;
+    bottom: 17px;
+
+    height: 2px;
+
+    background: var(--om-orange);
+}
+
+
+/* =========================================================
+   LOGOUT
+   ========================================================= */
+
+.order-manager-body .shop-header form {
+    margin: 0;
+    flex-shrink: 0;
+}
+
+.order-manager-body .shop-logout-button {
+    appearance: none;
+    -webkit-appearance: none;
+
+    min-height: 36px;
+    padding: 10px 15px;
+
+    background: transparent;
+
+    color: var(--om-orange);
+
+    border: 1px solid rgba(242, 103, 34, 0.45);
+    border-radius: 3px;
+
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 10px;
+    font-weight: 800;
+
+    letter-spacing: 0.1em;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        color 0.2s ease,
+        border-color 0.2s ease;
+}
+
+.order-manager-body .shop-logout-button:hover {
+    background: var(--om-orange);
+    border-color: var(--om-orange);
+    color: #0d0d0d;
+}
+
+
+/* =========================================================
+   SHARED MAIN CONTAINER
+   ========================================================= */
+
+.order-manager-body .shop-main {
+    width: min(1440px, calc(100% - 64px));
+
+    margin: 0 auto;
+
+    padding: 52px 0 90px;
+}
+
+.order-manager-body .om-main {
+    width: min(1500px, calc(100% - 64px));
+
+    margin: 0 auto;
+
+    padding: 55px 0 90px;
+}
+
+
+/* =========================================================
+   COMMON BUTTONS
+   ========================================================= */
+
+.order-manager-body .om-btn {
+    display: inline-flex;
+
+    align-items: center;
+    justify-content: center;
+
+    min-height: 46px;
+    padding: 0 18px;
+
+    border-radius: 0;
+
+    font-size: 8px;
+    font-weight: 900;
+
+    letter-spacing: 1px;
+    text-transform: uppercase;
+
+    text-decoration: none;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        color 0.2s ease,
+        border-color 0.2s ease,
+        transform 0.2s ease;
+}
+
+.order-manager-body .om-btn-primary {
+    background: var(--om-orange);
+    color: #111;
+
+    border: 1px solid var(--om-orange);
+}
+
+.order-manager-body .om-btn-primary:hover {
+    background: var(--om-orange-light);
+    border-color: var(--om-orange-light);
+
+    transform: translateY(-1px);
+}
+
+.order-manager-body .om-btn-secondary {
+    background: transparent;
+    color: var(--om-cream);
+
+    border: 1px solid var(--om-border-strong);
+}
+
+.order-manager-body .om-btn-secondary:hover {
+    background: var(--om-surface-2);
+    border-color: rgba(244, 238, 232, 0.3);
+}
+
+
+/* =========================================================
+   COMMON STATUS BADGES
+   ========================================================= */
+
+.order-manager-body .om-payment-badge,
+.order-manager-body .om-status-badge {
+    display: inline-flex;
+    align-items: center;
+
+    min-height: 24px;
+    padding: 6px 9px;
+
+    border: 1px solid transparent;
+
+    font-family: monospace;
+    font-size: 8px;
+    font-weight: 900;
+
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
+
+    white-space: nowrap;
+}
+
+.order-manager-body .payment-paid {
+    color: var(--om-green);
+    background: rgba(72, 213, 106, 0.10);
+    border-color: rgba(72, 213, 106, 0.22);
+}
+
+.order-manager-body .payment-unpaid {
+    color: var(--om-red);
+    background: rgba(255, 101, 101, 0.10);
+    border-color: rgba(255, 101, 101, 0.22);
+}
+
+.order-manager-body .status-pending {
+    color: var(--om-orange);
+    background: rgba(242, 103, 34, 0.10);
+    border-color: rgba(242, 103, 34, 0.22);
+}
+
+.order-manager-body .status-processing {
+    color: var(--om-blue);
+    background: rgba(98, 165, 255, 0.10);
+    border-color: rgba(98, 165, 255, 0.22);
+}
+
+.order-manager-body .status-ready {
+    color: var(--om-green);
+    background: rgba(72, 213, 106, 0.10);
+    border-color: rgba(72, 213, 106, 0.22);
+}
+
+.order-manager-body .status-collected {
+    color: var(--om-teal);
+    background: rgba(56, 207, 192, 0.10);
+    border-color: rgba(56, 207, 192, 0.22);
+}
+
+.order-manager-body .status-cancelled {
+    color: var(--om-red);
+    background: rgba(255, 101, 101, 0.10);
+    border-color: rgba(255, 101, 101, 0.22);
+}
+
+
+/* =========================================================
+   RESPONSIVE HEADER
+   ========================================================= */
+
+@media (max-width: 900px) {
+
+    .order-manager-body .shop-header-inner {
+        padding: 0 24px;
+        gap: 20px;
+    }
+
+    .order-manager-body .shop-brand-section,
+    .order-manager-body .shop-brand-divider {
+        display: none;
+    }
+
+    .order-manager-body .order-manager-nav {
+        gap: 18px;
+    }
+
+    .order-manager-body .order-manager-nav a {
+        font-size: 10px;
+    }
+}
+
+
+@media (max-width: 650px) {
+
+    .order-manager-body .shop-header {
+        position: relative;
+    }
+
+    .order-manager-body .shop-header-inner {
+        min-height: auto;
+
+        padding: 16px 18px;
+
+        flex-wrap: wrap;
+    }
+
+    .order-manager-body .order-manager-nav {
+        order: 3;
+
+        width: 100%;
+
+        margin-left: 0;
+
+        justify-content: flex-start;
+
+        overflow-x: auto;
+
+        border-top: 1px solid rgba(244, 238, 232, 0.08);
+    }
+
+    .order-manager-body .order-manager-nav a {
+        flex-shrink: 0;
+        padding: 15px 0;
+    }
+
+    .order-manager-body .order-manager-nav a.active::after {
+        bottom: 7px;
+    }
+
+    .order-manager-body .shop-logout-button {
+        padding: 8px 11px;
+    }
+}

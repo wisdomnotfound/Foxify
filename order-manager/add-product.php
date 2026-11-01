@@ -1,4 +1,3 @@
-
 <?php
 
 require_once __DIR__ . '/../config/bootstrap.php';
@@ -71,7 +70,9 @@ $isUniform = false;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     /*
+    |--------------------------------------------------------------------------
     | CSRF VALIDATION
+    |--------------------------------------------------------------------------
     */
 
     if (!foxify_csrf_valid($_POST['csrf_token'] ?? '')) {
@@ -79,7 +80,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     /*
+    |--------------------------------------------------------------------------
     | GET FORM VALUES
+    |--------------------------------------------------------------------------
     */
 
     $productName = trim($_POST['product_name'] ?? '');
@@ -93,7 +96,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $isUniform = strtolower($category) === 'uniform';
 
     /*
+    |--------------------------------------------------------------------------
     | GET SIZE STOCK VALUES
+    |--------------------------------------------------------------------------
     */
 
     $submittedVariants = $_POST['variants'] ?? [];
@@ -105,7 +110,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     /*
+    |--------------------------------------------------------------------------
     | VALIDATE PRODUCT INFORMATION
+    |--------------------------------------------------------------------------
     */
 
     if ($productName === '') {
@@ -117,7 +124,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         !is_numeric($price) ||
         (float) $price < 0
     ) {
-        $errors[] = 'Price must be a valid number greater than or equal to 0.';
+        $errors[] =
+            'Price must be a valid number greater than or equal to 0.';
     }
 
     if ($category === '') {
@@ -133,10 +141,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     /*
+    |--------------------------------------------------------------------------
     | VALIDATE STOCK
     |
     | Uniforms use individual size stock.
     | Accessories use foxify_products.stock_quantity.
+    |--------------------------------------------------------------------------
     */
 
     if ($isUniform) {
@@ -148,10 +158,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 filter_var(
                     $variantStocks[$size],
                     FILTER_VALIDATE_INT,
-                    ['options' => ['min_range' => 0]]
+                    [
+                        'options' => [
+                            'min_range' => 0,
+                        ],
+                    ]
                 ) === false
             ) {
-                $errors[] = "Stock for size {$size} must be a whole number of 0 or greater.";
+                $errors[] =
+                    "Stock for size {$size} must be a whole number of 0 or greater.";
             }
         }
 
@@ -162,10 +177,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             filter_var(
                 $stockQuantity,
                 FILTER_VALIDATE_INT,
-                ['options' => ['min_range' => 0]]
+                [
+                    'options' => [
+                        'min_range' => 0,
+                    ],
+                ]
             ) === false
         ) {
-            $errors[] = 'Stock quantity must be a whole number greater than or equal to 0.';
+            $errors[] =
+                'Stock quantity must be a whole number greater than or equal to 0.';
         }
     }
 
@@ -187,11 +207,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($_FILES['product_image']['error'] !== UPLOAD_ERR_OK) {
 
-            $errors[] = 'There was a problem uploading the image.';
+            $errors[] =
+                'There was a problem uploading the image.';
 
-        } elseif ($_FILES['product_image']['size'] > 5 * 1024 * 1024) {
+        } elseif (
+            $_FILES['product_image']['size'] > 5 * 1024 * 1024
+        ) {
 
-            $errors[] = 'Product image must be 5 MB or smaller.';
+            $errors[] =
+                'Product image must be 5 MB or smaller.';
 
         } else {
 
@@ -212,7 +236,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if (!isset($allowedTypes[$mimeType])) {
 
-                $errors[] = 'Product image must be JPG, PNG, or WEBP.';
+                $errors[] =
+                    'Product image must be JPG, PNG, or WEBP.';
 
             } else {
 
@@ -312,19 +337,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $statement->execute([
                 'product_name' => $productName,
+
                 'description' => $description !== ''
                     ? $description
                     : null,
+
                 'price' => number_format(
                     (float) $price,
                     2,
                     '.',
                     ''
                 ),
+
                 'category' => $category,
+
                 'organization' => $organization,
+
                 'image' => $imageName,
+
                 'stock_quantity' => $mainStock,
+
                 'status' => $status,
             ]);
 
@@ -355,8 +387,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     $variantStatement->execute([
                         'product_id' => $productId,
+
                         'size' => $size,
-                        'stock_quantity' => (int) $variantStocks[$size],
+
+                        'stock_quantity' =>
+                            (int) $variantStocks[$size],
                     ]);
                 }
             }
@@ -386,9 +421,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
              * Remove uploaded image if saving failed.
              */
 
-            if ($imageWasSaved && $imageName !== null) {
+            if (
+                $imageWasSaved &&
+                $imageName !== null
+            ) {
 
-                $savedImagePath = $uploadDirectory . $imageName;
+                $savedImagePath =
+                    $uploadDirectory . $imageName;
 
                 if (is_file($savedImagePath)) {
                     unlink($savedImagePath);
@@ -396,7 +435,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             error_log(
-                'FOXIFY add product error: ' . $exception->getMessage()
+                'FOXIFY add product error: ' .
+                $exception->getMessage()
             );
 
             $errors[] =
@@ -421,291 +461,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     <title>Add Product | FOXIFY</title>
 
+    <!-- Shared storefront reset/base -->
     <link
         rel="stylesheet"
         href="../shop/shop.css"
     >
 
+    <!-- Dedicated Add Product stylesheet -->
     <link
         rel="stylesheet"
-        href="order-manager.css"
+        href="css/add-product.css?v=1"
     >
-
-    <link
-        rel="stylesheet"
-        href="product.css"
-    >
-
-    <style>
-
-        body.order-manager-body {
-            min-height: 100vh;
-            margin: 0;
-            background: #f5efe3;
-            color: #171717;
-            font-family: Arial, Helvetica, sans-serif;
-        }
-
-        body.order-manager-body .shop-page {
-            min-height: 100vh;
-            padding: 40px 30px 70px;
-            box-sizing: border-box;
-        }
-
-        body.order-manager-body .shop-container {
-            width: 100%;
-            max-width: 1100px;
-            margin: 0 auto;
-        }
-
-        body.order-manager-body .shop-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 25px;
-            margin-bottom: 25px;
-            padding: 28px 30px;
-            box-sizing: border-box;
-            background: #fffaf0;
-            border: 1px solid rgba(0, 0, 0, 0.12);
-            border-radius: 12px;
-        }
-
-        body.order-manager-body .shop-header .eyebrow {
-            margin: 0 0 8px;
-            color: #e87518;
-            font-size: 12px;
-            font-weight: 800;
-            letter-spacing: 1.5px;
-        }
-
-        body.order-manager-body .shop-header h1 {
-            margin: 4px 0 8px;
-            color: #171717;
-            font-size: 34px;
-            line-height: 1.15;
-            font-weight: 800;
-        }
-
-        body.order-manager-body .shop-header p:not(.eyebrow) {
-            margin: 0;
-            color: #666;
-            font-size: 14px;
-        }
-
-        body.order-manager-body .secondary-button {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 11px 18px;
-            box-sizing: border-box;
-            border: 1px solid rgba(0, 0, 0, 0.15);
-            border-radius: 7px;
-            background: #fffaf0;
-            color: #222;
-            text-decoration: none;
-            font-size: 14px;
-            font-weight: 700;
-            white-space: nowrap;
-        }
-
-        body.order-manager-body .secondary-button:hover {
-            background: #eee7da;
-        }
-
-        body.order-manager-body .error-message {
-            margin-bottom: 20px;
-            padding: 15px 18px;
-            background: #fff0ed;
-            border: 1px solid #e2a39a;
-            border-radius: 9px;
-            color: #9d2518;
-        }
-
-        body.order-manager-body .error-message p {
-            margin: 0 0 6px;
-        }
-
-        body.order-manager-body .error-message p:last-child {
-            margin-bottom: 0;
-        }
-
-        body.order-manager-body .auth-form {
-            width: 100%;
-            max-width: 100%;
-            margin: 0;
-            padding: 30px;
-            box-sizing: border-box;
-            background: #fffaf0;
-            border: 1px solid rgba(0, 0, 0, 0.12);
-            border-radius: 12px;
-        }
-
-        body.order-manager-body .auth-form .form-group {
-            display: flex;
-            flex-direction: column;
-            gap: 7px;
-            margin-bottom: 20px;
-        }
-
-        body.order-manager-body .auth-form label {
-            color: #222;
-            font-size: 14px;
-            font-weight: 700;
-        }
-
-        body.order-manager-body .auth-form input,
-        body.order-manager-body .auth-form textarea,
-        body.order-manager-body .auth-form select {
-            width: 100%;
-            box-sizing: border-box;
-            padding: 12px 14px;
-            border: 1px solid #cfc7b8;
-            border-radius: 7px;
-            background: #fff;
-            color: #222;
-            font-family: inherit;
-            font-size: 14px;
-            outline: none;
-        }
-
-        body.order-manager-body .auth-form input:focus,
-        body.order-manager-body .auth-form textarea:focus,
-        body.order-manager-body .auth-form select:focus {
-            border-color: #e87518;
-            box-shadow: 0 0 0 3px rgba(232, 117, 24, 0.12);
-        }
-
-        body.order-manager-body .auth-form textarea {
-            min-height: 120px;
-            resize: vertical;
-        }
-
-        body.order-manager-body .auth-form input[type="file"] {
-            padding: 9px;
-            background: #faf6ee;
-            cursor: pointer;
-        }
-
-        body.order-manager-body .auth-form small {
-            color: #777;
-            font-size: 12px;
-        }
-
-        body.order-manager-body .auth-form .primary-button {
-            display: block;
-            width: 100%;
-            padding: 14px 20px;
-            border: none;
-            border-radius: 7px;
-            background: #e87518;
-            color: #fff;
-            font-family: inherit;
-            font-size: 15px;
-            font-weight: 800;
-            cursor: pointer;
-        }
-
-        body.order-manager-body .auth-form .primary-button:hover {
-            background: #cf6411;
-        }
-
-        .inventory-panel {
-            margin-bottom: 22px;
-            padding: 20px;
-            border: 1px solid #e1d6c5;
-            border-radius: 9px;
-            background: #faf6ee;
-        }
-
-        .inventory-panel h2 {
-            margin: 0 0 8px;
-            font-size: 18px;
-        }
-
-        .inventory-panel > p {
-            margin: 0 0 18px;
-            color: #666;
-            font-size: 13px;
-        }
-
-        .variant-grid {
-            display: grid;
-            grid-template-columns: repeat(5, minmax(0, 1fr));
-            gap: 12px;
-        }
-
-        .variant-grid .form-group {
-            margin-bottom: 0 !important;
-        }
-
-        .variant-grid label {
-            font-size: 13px !important;
-        }
-
-        .variant-grid input {
-            text-align: center;
-        }
-
-        .inventory-note {
-            margin-top: 12px !important;
-            margin-bottom: 0 !important;
-            color: #777;
-            font-size: 12px;
-        }
-
-        @media (max-width: 700px) {
-
-            body.order-manager-body .shop-page {
-                padding: 20px 15px 50px;
-            }
-
-            body.order-manager-body .shop-header {
-                flex-direction: column;
-                align-items: flex-start;
-                padding: 22px;
-            }
-
-            body.order-manager-body .shop-header h1 {
-                font-size: 28px;
-            }
-
-            body.order-manager-body .secondary-button {
-                width: 100%;
-            }
-
-            body.order-manager-body .auth-form {
-                padding: 22px;
-            }
-
-            .variant-grid {
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-            }
-        }
-
-    </style>
 
 </head>
 
-<body class="order-manager-body">
+<body class="order-manager-body add-product-body">
 
-    <main class="shop-page">
+    <main class="add-product-page">
 
-        <section class="shop-container">
+        <section class="add-product-container">
 
-            <div class="shop-header">
+            <!-- =====================================================
+                 PAGE HEADER
+            ====================================================== -->
 
-                <div>
+            <header class="add-product-header">
 
-                    <p class="eyebrow">
-                        FOXIFY ORDER MANAGER
+                <div class="add-product-heading">
+
+                    <p class="add-product-eyebrow">
+                        FOXIFY / ORDER MANAGER
                     </p>
 
                     <h1>
                         Add Product
                     </h1>
 
-                    <p>
+                    <p class="add-product-description">
                         Create a new product for the FOXIFY shop.
                     </p>
 
@@ -713,33 +505,55 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 <a
                     href="products.php"
-                    class="secondary-button"
+                    class="add-product-back"
                 >
+                    <span aria-hidden="true">←</span>
                     Back to Products
                 </a>
 
-            </div>
+            </header>
+
+
+            <!-- =====================================================
+                 ERRORS
+            ====================================================== -->
 
             <?php if (!empty($errors)): ?>
 
-                <div class="error-message">
+                <div
+                    class="add-product-error"
+                    role="alert"
+                >
 
-                    <?php foreach ($errors as $error): ?>
+                    <div class="add-product-error-title">
+                        Unable to add product
+                    </div>
 
-                        <p>
-                            <?= foxify_e($error) ?>
-                        </p>
+                    <div class="add-product-error-list">
 
-                    <?php endforeach; ?>
+                        <?php foreach ($errors as $error): ?>
+
+                            <p>
+                                <?= foxify_e($error) ?>
+                            </p>
+
+                        <?php endforeach; ?>
+
+                    </div>
 
                 </div>
 
             <?php endif; ?>
 
+
+            <!-- =====================================================
+                 PRODUCT FORM
+            ====================================================== -->
+
             <form
                 method="POST"
                 enctype="multipart/form-data"
-                class="auth-form"
+                class="add-product-form"
             >
 
                 <input
@@ -748,242 +562,442 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     value="<?= foxify_e(foxify_csrf_token()) ?>"
                 >
 
-                <div class="form-group">
 
-                    <label for="product_name">
-                        Product Name
-                    </label>
+                <!-- =================================================
+                     BASIC INFORMATION
+                ================================================== -->
 
-                    <input
-                        type="text"
-                        id="product_name"
-                        name="product_name"
-                        maxlength="150"
-                        value="<?= foxify_e($productName) ?>"
-                        required
-                    >
+                <section class="add-product-card">
 
-                </div>
+                    <div class="add-product-card-header">
 
-                <div class="form-group">
+                        <div>
 
-                    <label for="description">
-                        Description
-                    </label>
+                            <p class="add-product-card-label">
+                                01 / PRODUCT
+                            </p>
 
-                    <textarea
-                        id="description"
-                        name="description"
-                        rows="4"
-                    ><?= foxify_e($description) ?></textarea>
+                            <h2>
+                                Basic Information
+                            </h2>
 
-                </div>
+                        </div>
 
-                <div class="form-group">
+                    </div>
 
-                    <label for="price">
-                        Price
-                    </label>
 
-                    <input
-                        type="number"
-                        id="price"
-                        name="price"
-                        value="<?= foxify_e($price) ?>"
-                        min="0"
-                        step="0.01"
-                        required
-                    >
+                    <div class="add-product-field">
 
-                </div>
+                        <label for="product_name">
+                            Product Name
+                        </label>
 
-                <div class="form-group">
-
-                    <label for="category">
-                        Category
-                    </label>
-
-                    <input
-                        type="text"
-                        id="category"
-                        name="category"
-                        maxlength="100"
-                        value="<?= foxify_e($category) ?>"
-                        placeholder="Example: Uniform or Lanyard"
-                        required
-                    >
-
-                    <small>
-                        Enter exactly "Uniform" to enable size-based inventory.
-                    </small>
-
-                </div>
-
-                <div class="form-group">
-
-                    <label for="organization">
-                        Organization
-                    </label>
-
-                    <select
-                        id="organization"
-                        name="organization"
-                        required
-                    >
-
-                        <option
-                            value="CSS"
-                            <?= $organization === 'CSS' ? 'selected' : '' ?>
+                        <input
+                            type="text"
+                            id="product_name"
+                            name="product_name"
+                            maxlength="150"
+                            value="<?= foxify_e($productName) ?>"
+                            placeholder="Enter product name"
+                            required
                         >
-                            CSS
-                        </option>
 
-                        <option
-                            value="FITS"
-                            <?= $organization === 'FITS' ? 'selected' : '' ?>
-                        >
-                            FITS
-                        </option>
+                    </div>
 
-                        <option
-                            value="AIMS"
-                            <?= $organization === 'AIMS' ? 'selected' : '' ?>
-                        >
-                            AIMS
-                        </option>
 
-                    </select>
+                    <div class="add-product-field">
 
-                </div>
+                        <label for="description">
+                            Description
+                        </label>
 
-                <!-- ACCESSORY STOCK -->
+                        <textarea
+                            id="description"
+                            name="description"
+                            rows="5"
+                            placeholder="Describe the product..."
+                        ><?= foxify_e($description) ?></textarea>
 
-                <div
-                    class="form-group"
-                    id="regular-stock-group"
-                >
+                    </div>
 
-                    <label for="stock_quantity">
-                        Stock Quantity
-                    </label>
 
-                    <input
-                        type="number"
-                        id="stock_quantity"
-                        name="stock_quantity"
-                        value="<?= foxify_e($stockQuantity) ?>"
-                        min="0"
-                        step="1"
-                    >
+                    <div class="add-product-grid">
 
-                    <small>
-                        Used for accessories and products without sizes.
-                    </small>
+                        <div class="add-product-field">
 
-                </div>
+                            <label for="price">
+                                Price
+                            </label>
 
-                <!-- UNIFORM SIZE STOCK -->
+                            <div class="add-product-input-prefix">
 
-                <div
-                    class="inventory-panel"
-                    id="uniform-stock-panel"
-                    hidden
-                >
-
-                    <h2>
-                        Uniform Size Inventory
-                    </h2>
-
-                    <p>
-                        Enter the available stock for each uniform size.
-                    </p>
-
-                    <div class="variant-grid">
-
-                        <?php foreach ($sizes as $size): ?>
-
-                            <div class="form-group">
-
-                                <label for="variant_<?= foxify_e($size) ?>">
-                                    Size <?= foxify_e($size) ?>
-                                </label>
+                                <span>
+                                    ₱
+                                </span>
 
                                 <input
                                     type="number"
-                                    id="variant_<?= foxify_e($size) ?>"
-                                    name="variants[<?= foxify_e($size) ?>]"
-                                    value="<?= foxify_e($variantStocks[$size]) ?>"
+                                    id="price"
+                                    name="price"
+                                    value="<?= foxify_e($price) ?>"
                                     min="0"
-                                    step="1"
+                                    step="0.01"
+                                    placeholder="0.00"
+                                    required
                                 >
 
                             </div>
 
-                        <?php endforeach; ?>
+                        </div>
+
+
+                        <div class="add-product-field">
+
+                            <label for="category">
+                                Category
+                            </label>
+
+                            <input
+                                type="text"
+                                id="category"
+                                name="category"
+                                maxlength="100"
+                                value="<?= foxify_e($category) ?>"
+                                placeholder="Uniform, Lanyard, etc."
+                                required
+                            >
+
+                            <small>
+                                Enter exactly "Uniform" to enable
+                                size-based inventory.
+                            </small>
+
+                        </div>
 
                     </div>
 
-                    <p class="inventory-note">
-                        Each size has its own stock quantity. You can enter 0 for unavailable sizes.
-                    </p>
+                </section>
 
-                </div>
 
-                <div class="form-group">
+                <!-- =================================================
+                     ORGANIZATION
+                ================================================== -->
 
-                    <label for="status">
-                        Status
-                    </label>
+                <section class="add-product-card">
 
-                    <select
-                        id="status"
-                        name="status"
-                        required
+                    <div class="add-product-card-header">
+
+                        <div>
+
+                            <p class="add-product-card-label">
+                                02 / ORGANIZATION
+                            </p>
+
+                            <h2>
+                                Merchandise Assignment
+                            </h2>
+
+                        </div>
+
+                    </div>
+
+
+                    <div class="add-product-field">
+
+                        <label for="organization">
+                            Organization
+                        </label>
+
+                        <select
+                            id="organization"
+                            name="organization"
+                            required
+                        >
+
+                            <option
+                                value="CSS"
+                                <?= $organization === 'CSS'
+                                    ? 'selected'
+                                    : '' ?>
+                            >
+                                CSS
+                            </option>
+
+                            <option
+                                value="FITS"
+                                <?= $organization === 'FITS'
+                                    ? 'selected'
+                                    : '' ?>
+                            >
+                                FITS
+                            </option>
+
+                            <option
+                                value="AIMS"
+                                <?= $organization === 'AIMS'
+                                    ? 'selected'
+                                    : '' ?>
+                            >
+                                AIMS
+                            </option>
+
+                        </select>
+
+                        <small>
+                            The product will appear in the selected
+                            organization's storefront.
+                        </small>
+
+                    </div>
+
+                </section>
+
+
+                <!-- =================================================
+                     INVENTORY
+                ================================================== -->
+
+                <section class="add-product-card">
+
+                    <div class="add-product-card-header">
+
+                        <div>
+
+                            <p class="add-product-card-label">
+                                03 / INVENTORY
+                            </p>
+
+                            <h2>
+                                Stock Management
+                            </h2>
+
+                            <p>
+                                Choose between general stock or
+                                size-based uniform inventory.
+                            </p>
+
+                        </div>
+
+                    </div>
+
+
+                    <!-- ACCESSORY STOCK -->
+
+                    <div
+                        class="add-product-field"
+                        id="regular-stock-group"
                     >
 
-                        <option
-                            value="available"
-                            <?= $status === 'available' ? 'selected' : '' ?>
+                        <label for="stock_quantity">
+                            Stock Quantity
+                        </label>
+
+                        <input
+                            type="number"
+                            id="stock_quantity"
+                            name="stock_quantity"
+                            value="<?= foxify_e($stockQuantity) ?>"
+                            min="0"
+                            step="1"
                         >
-                            Available
-                        </option>
 
-                        <option
-                            value="unavailable"
-                            <?= $status === 'unavailable' ? 'selected' : '' ?>
-                        >
-                            Unavailable
-                        </option>
+                        <small>
+                            Used for accessories and products
+                            without sizes.
+                        </small>
 
-                    </select>
+                    </div>
 
-                </div>
 
-                <div class="form-group">
+                    <!-- UNIFORM SIZE STOCK -->
 
-                    <label for="product_image">
-                        Product Image
-                    </label>
-
-                    <input
-                        type="file"
-                        id="product_image"
-                        name="product_image"
-                        accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                    <div
+                        class="uniform-stock-panel"
+                        id="uniform-stock-panel"
+                        hidden
                     >
 
-                    <small>
-                        JPG, PNG, or WEBP. Maximum 5 MB.
-                    </small>
+                        <div class="uniform-stock-header">
+
+                            <div>
+
+                                <p class="uniform-stock-label">
+                                    UNIFORM INVENTORY
+                                </p>
+
+                                <h3>
+                                    Size Stock
+                                </h3>
+
+                            </div>
+
+                            <span class="uniform-stock-badge">
+                                S / M / L / XL / XXL
+                            </span>
+
+                        </div>
+
+
+                        <p class="uniform-stock-description">
+                            Enter the available stock for each
+                            uniform size.
+                        </p>
+
+
+                        <div class="variant-grid">
+
+                            <?php foreach ($sizes as $size): ?>
+
+                                <div class="variant-field">
+
+                                    <label
+                                        for="variant_<?= foxify_e($size) ?>"
+                                    >
+                                        <?= foxify_e($size) ?>
+                                    </label>
+
+                                    <input
+                                        type="number"
+                                        id="variant_<?= foxify_e($size) ?>"
+                                        name="variants[<?= foxify_e($size) ?>]"
+                                        value="<?= foxify_e(
+                                            $variantStocks[$size]
+                                        ) ?>"
+                                        min="0"
+                                        step="1"
+                                    >
+
+                                </div>
+
+                            <?php endforeach; ?>
+
+                        </div>
+
+
+                        <p class="inventory-note">
+                            Each size has its own stock quantity.
+                            Enter 0 for unavailable sizes.
+                        </p>
+
+                    </div>
+
+                </section>
+
+
+                <!-- =================================================
+                     STATUS + IMAGE
+                ================================================== -->
+
+                <section class="add-product-card">
+
+                    <div class="add-product-card-header">
+
+                        <div>
+
+                            <p class="add-product-card-label">
+                                04 / CATALOG
+                            </p>
+
+                            <h2>
+                                Catalog Settings
+                            </h2>
+
+                        </div>
+
+                    </div>
+
+
+                    <div class="add-product-grid">
+
+                        <div class="add-product-field">
+
+                            <label for="status">
+                                Status
+                            </label>
+
+                            <select
+                                id="status"
+                                name="status"
+                                required
+                            >
+
+                                <option
+                                    value="available"
+                                    <?= $status === 'available'
+                                        ? 'selected'
+                                        : '' ?>
+                                >
+                                    Available
+                                </option>
+
+                                <option
+                                    value="unavailable"
+                                    <?= $status === 'unavailable'
+                                        ? 'selected'
+                                        : '' ?>
+                                >
+                                    Unavailable
+                                </option>
+
+                            </select>
+
+                        </div>
+
+
+                        <div class="add-product-field">
+
+                            <label for="product_image">
+                                Product Image
+                            </label>
+
+                            <input
+                                type="file"
+                                id="product_image"
+                                name="product_image"
+                                accept="
+                                    .jpg,
+                                    .jpeg,
+                                    .png,
+                                    .webp,
+                                    image/jpeg,
+                                    image/png,
+                                    image/webp
+                                "
+                            >
+
+                            <small>
+                                JPG, PNG, or WEBP. Maximum 5 MB.
+                            </small>
+
+                        </div>
+
+                    </div>
+
+                </section>
+
+
+                <!-- =================================================
+                     SUBMIT
+                ================================================== -->
+
+                <div class="add-product-actions">
+
+                    <a
+                        href="products.php"
+                        class="add-product-cancel"
+                    >
+                        Cancel
+                    </a>
+
+                    <button
+                        type="submit"
+                        class="add-product-submit"
+                    >
+                        Add Product
+                        <span aria-hidden="true">→</span>
+                    </button>
 
                 </div>
-
-                <button
-                    type="submit"
-                    class="primary-button"
-                >
-                    Add Product
-                </button>
 
             </form>
 
@@ -991,31 +1005,53 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     </main>
 
+
+    <!-- =========================================================
+         INVENTORY JAVASCRIPT
+    ========================================================== -->
+
     <script>
 
-        const categoryInput = document.getElementById('category');
-        const regularStockGroup = document.getElementById('regular-stock-group');
-        const uniformStockPanel = document.getElementById('uniform-stock-panel');
-        const regularStockInput = document.getElementById('stock_quantity');
+        const categoryInput =
+            document.getElementById('category');
+
+        const regularStockGroup =
+            document.getElementById('regular-stock-group');
+
+        const uniformStockPanel =
+            document.getElementById('uniform-stock-panel');
+
+        const regularStockInput =
+            document.getElementById('stock_quantity');
 
         function updateInventoryFields() {
 
             const isUniform =
-                categoryInput.value.trim().toLowerCase() === 'uniform';
+                categoryInput.value
+                    .trim()
+                    .toLowerCase() === 'uniform';
 
             uniformStockPanel.hidden = !isUniform;
+
             regularStockGroup.hidden = isUniform;
 
             regularStockInput.required = !isUniform;
 
             document
-                .querySelectorAll('#uniform-stock-panel input')
+                .querySelectorAll(
+                    '#uniform-stock-panel input'
+                )
                 .forEach((input) => {
+
                     input.required = isUniform;
+
                 });
         }
 
-        categoryInput.addEventListener('input', updateInventoryFields);
+        categoryInput.addEventListener(
+            'input',
+            updateInventoryFields
+        );
 
         updateInventoryFields();
 

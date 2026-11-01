@@ -1,0 +1,802 @@
+/* =========================================================
+   FOXIFY
+   ORDER MANAGER — ADD PRODUCT
+   ========================================================= */
+
+
+/* =========================================================
+   PAGE
+========================================================= */
+
+.add-product-body {
+    min-height: 100vh;
+
+    margin: 0;
+
+    background:
+        radial-gradient(
+            circle at 85% 5%,
+            rgba(242, 103, 34, 0.07),
+            transparent 30%
+        ),
+        #0b0b0b;
+
+    color: #f4eee8;
+
+    font-family:
+        Arial,
+        Helvetica,
+        sans-serif;
+}
+
+.add-product-page {
+    width: 100%;
+    min-height: 100vh;
+
+    padding: 50px 30px 80px;
+
+    box-sizing: border-box;
+}
+
+.add-product-container {
+    width: 100%;
+    max-width: 1050px;
+
+    margin: 0 auto;
+}
+
+
+/* =========================================================
+   HEADER
+========================================================= */
+
+.add-product-header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+
+    gap: 30px;
+
+    margin-bottom: 28px;
+    padding-bottom: 25px;
+
+    border-bottom:
+        1px solid
+        rgba(244, 238, 232, 0.12);
+}
+
+.add-product-heading {
+    min-width: 0;
+}
+
+.add-product-eyebrow {
+    margin: 0 0 10px;
+
+    color: #f26722;
+
+    font-size: 10px;
+    font-weight: 800;
+
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+}
+
+.add-product-heading h1 {
+    margin: 0;
+
+    color: #f4eee8;
+
+    font-size: clamp(30px, 4vw, 44px);
+    line-height: 1;
+
+    font-weight: 900;
+
+    letter-spacing: -0.03em;
+}
+
+.add-product-description {
+    margin: 12px 0 0;
+
+    color: #918b85;
+
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.add-product-back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    gap: 8px;
+
+    flex-shrink: 0;
+
+    padding: 11px 16px;
+
+    border:
+        1px solid
+        rgba(244, 238, 232, 0.15);
+
+    border-radius: 6px;
+
+    background: #121212;
+
+    color: #a29a93;
+
+    font-size: 10px;
+    font-weight: 800;
+
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+
+    text-decoration: none;
+
+    transition:
+        color 0.2s ease,
+        border-color 0.2s ease,
+        background 0.2s ease;
+}
+
+.add-product-back:hover {
+    border-color:
+        rgba(242, 103, 34, 0.5);
+
+    background: #181818;
+
+    color: #f26722;
+}
+
+.add-product-back span {
+    color: #f26722;
+
+    font-size: 14px;
+}
+
+
+/* =========================================================
+   ERROR
+========================================================= */
+
+.add-product-error {
+    margin-bottom: 22px;
+
+    padding: 17px 20px;
+
+    border:
+        1px solid
+        rgba(255, 101, 101, 0.35);
+
+    border-left:
+        3px solid
+        #ff6565;
+
+    border-radius: 7px;
+
+    background: rgba(255, 101, 101, 0.06);
+}
+
+.add-product-error-title {
+    margin-bottom: 8px;
+
+    color: #ff6565;
+
+    font-size: 11px;
+    font-weight: 900;
+
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.add-product-error-list p {
+    margin: 3px 0;
+
+    color: #d7b8b8;
+
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+
+/* =========================================================
+   FORM
+========================================================= */
+
+.add-product-form {
+    display: flex;
+    flex-direction: column;
+
+    gap: 16px;
+}
+
+
+/* =========================================================
+   CARDS
+========================================================= */
+
+.add-product-card {
+    padding: 26px;
+
+    background: #121212;
+
+    border:
+        1px solid
+        rgba(244, 238, 232, 0.09);
+
+    border-radius: 10px;
+}
+
+.add-product-card-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+
+    margin-bottom: 24px;
+}
+
+.add-product-card-label {
+    margin: 0 0 7px;
+
+    color: #f26722;
+
+    font-size: 9px;
+    font-weight: 900;
+
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+}
+
+.add-product-card h2 {
+    margin: 0;
+
+    color: #f4eee8;
+
+    font-size: 18px;
+    font-weight: 800;
+}
+
+.add-product-card-header > div > p:last-child {
+    margin: 8px 0 0;
+
+    color: #625e5a;
+
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+
+/* =========================================================
+   GRID
+========================================================= */
+
+.add-product-grid {
+    display: grid;
+
+    grid-template-columns:
+        repeat(2, minmax(0, 1fr));
+
+    gap: 18px;
+}
+
+
+/* =========================================================
+   FIELD
+========================================================= */
+
+.add-product-field {
+    display: flex;
+    flex-direction: column;
+
+    gap: 7px;
+
+    margin-bottom: 18px;
+}
+
+.add-product-field:last-child {
+    margin-bottom: 0;
+}
+
+.add-product-grid .add-product-field {
+    margin-bottom: 0;
+}
+
+.add-product-field label {
+    color: #d8d1ca;
+
+    font-size: 11px;
+    font-weight: 800;
+
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+
+/* =========================================================
+   INPUTS
+========================================================= */
+
+.add-product-field input,
+.add-product-field textarea,
+.add-product-field select {
+    width: 100%;
+
+    box-sizing: border-box;
+
+    min-height: 44px;
+
+    padding: 11px 13px;
+
+    border:
+        1px solid
+        rgba(244, 238, 232, 0.13);
+
+    border-radius: 6px;
+
+    background: #181818;
+
+    color: #f4eee8;
+
+    font-family: inherit;
+    font-size: 13px;
+
+    outline: none;
+
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease,
+        background 0.2s ease;
+}
+
+.add-product-field input:hover,
+.add-product-field textarea:hover,
+.add-product-field select:hover {
+    border-color:
+        rgba(244, 238, 232, 0.22);
+}
+
+.add-product-field input:focus,
+.add-product-field textarea:focus,
+.add-product-field select:focus {
+    border-color: #f26722;
+
+    background: #1b1b1b;
+
+    box-shadow:
+        0 0 0 3px
+        rgba(242, 103, 34, 0.09);
+}
+
+.add-product-field input::placeholder,
+.add-product-field textarea::placeholder {
+    color: #625e5a;
+}
+
+.add-product-field textarea {
+    min-height: 130px;
+
+    resize: vertical;
+
+    line-height: 1.6;
+}
+
+.add-product-field select {
+    cursor: pointer;
+}
+
+
+/* =========================================================
+   INPUT PREFIX
+========================================================= */
+
+.add-product-input-prefix {
+    position: relative;
+
+    display: flex;
+    align-items: stretch;
+}
+
+.add-product-input-prefix > span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 43px;
+
+    flex-shrink: 0;
+
+    border:
+        1px solid
+        rgba(244, 238, 232, 0.13);
+
+    border-right: none;
+
+    border-radius:
+        6px 0 0 6px;
+
+    background: #1e1e1e;
+
+    color: #f26722;
+
+    font-size: 13px;
+    font-weight: 900;
+}
+
+.add-product-input-prefix input {
+    border-radius:
+        0 6px 6px 0;
+}
+
+.add-product-input-prefix input:focus {
+    box-shadow: none;
+}
+
+
+/* =========================================================
+   HELP TEXT
+========================================================= */
+
+.add-product-field small {
+    color: #625e5a;
+
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+
+/* =========================================================
+   UNIFORM INVENTORY
+========================================================= */
+
+.uniform-stock-panel {
+    margin-top: 5px;
+    padding: 20px;
+
+    background: #181818;
+
+    border:
+        1px solid
+        rgba(242, 103, 34, 0.2);
+
+    border-radius: 8px;
+}
+
+.uniform-stock-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 15px;
+
+    margin-bottom: 10px;
+}
+
+.uniform-stock-label {
+    margin: 0 0 5px;
+
+    color: #f26722;
+
+    font-size: 9px;
+    font-weight: 900;
+
+    letter-spacing: 0.14em;
+}
+
+.uniform-stock-header h3 {
+    margin: 0;
+
+    color: #f4eee8;
+
+    font-size: 16px;
+    font-weight: 800;
+}
+
+.uniform-stock-badge {
+    padding: 6px 9px;
+
+    border:
+        1px solid
+        rgba(242, 103, 34, 0.25);
+
+    border-radius: 4px;
+
+    background:
+        rgba(242, 103, 34, 0.07);
+
+    color: #f26722;
+
+    font-size: 8px;
+    font-weight: 900;
+
+    letter-spacing: 0.08em;
+}
+
+.uniform-stock-description {
+    margin: 0 0 18px;
+
+    color: #918b85;
+
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+
+/* =========================================================
+   VARIANTS
+========================================================= */
+
+.variant-grid {
+    display: grid;
+
+    grid-template-columns:
+        repeat(5, minmax(0, 1fr));
+
+    gap: 10px;
+}
+
+.variant-field {
+    display: flex;
+    flex-direction: column;
+
+    gap: 7px;
+}
+
+.variant-field label {
+    color: #a29a93;
+
+    font-size: 10px;
+    font-weight: 900;
+
+    letter-spacing: 0.08em;
+
+    text-align: center;
+}
+
+.variant-field input {
+    width: 100%;
+
+    box-sizing: border-box;
+
+    min-height: 42px;
+
+    padding: 9px;
+
+    border:
+        1px solid
+        rgba(244, 238, 232, 0.12);
+
+    border-radius: 5px;
+
+    background: #121212;
+
+    color: #f4eee8;
+
+    font-size: 13px;
+
+    text-align: center;
+
+    outline: none;
+}
+
+.variant-field input:focus {
+    border-color: #f26722;
+
+    box-shadow:
+        0 0 0 3px
+        rgba(242, 103, 34, 0.08);
+}
+
+.inventory-note {
+    margin: 15px 0 0;
+
+    color: #625e5a;
+
+    font-size: 10px;
+    line-height: 1.5;
+}
+
+
+/* =========================================================
+   FILE INPUT
+========================================================= */
+
+.add-product-field input[type="file"] {
+    min-height: auto;
+
+    padding: 9px;
+
+    cursor: pointer;
+}
+
+.add-product-field input[type="file"]::file-selector-button {
+    margin-right: 10px;
+
+    padding: 7px 10px;
+
+    border: none;
+    border-radius: 4px;
+
+    background: #f26722;
+    color: #0b0b0b;
+
+    font-family: inherit;
+
+    font-size: 10px;
+    font-weight: 900;
+
+    cursor: pointer;
+}
+
+
+/* =========================================================
+   ACTIONS
+========================================================= */
+
+.add-product-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+
+    gap: 10px;
+
+    padding-top: 5px;
+}
+
+.add-product-cancel,
+.add-product-submit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    min-height: 43px;
+
+    padding: 0 17px;
+
+    box-sizing: border-box;
+
+    border-radius: 6px;
+
+    font-family: inherit;
+
+    font-size: 10px;
+    font-weight: 900;
+
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+
+    text-decoration: none;
+
+    cursor: pointer;
+
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        color 0.2s ease,
+        transform 0.2s ease;
+}
+
+.add-product-cancel {
+    border:
+        1px solid
+        rgba(244, 238, 232, 0.13);
+
+    background: #121212;
+
+    color: #918b85;
+}
+
+.add-product-cancel:hover {
+    border-color:
+        rgba(244, 238, 232, 0.25);
+
+    background: #181818;
+
+    color: #f4eee8;
+}
+
+.add-product-submit {
+    gap: 10px;
+
+    border:
+        1px solid
+        #f26722;
+
+    background: #f26722;
+
+    color: #0b0b0b;
+}
+
+.add-product-submit:hover {
+    background: #ff8144;
+
+    border-color: #ff8144;
+
+    transform: translateY(-1px);
+}
+
+.add-product-submit span {
+    font-size: 15px;
+}
+
+
+/* =========================================================
+   HIDDEN
+========================================================= */
+
+[hidden] {
+    display: none !important;
+}
+
+
+/* =========================================================
+   RESPONSIVE — TABLET
+========================================================= */
+
+@media (max-width: 800px) {
+
+    .add-product-page {
+        padding: 35px 20px 60px;
+    }
+
+    .add-product-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .add-product-back {
+        width: 100%;
+    }
+
+    .add-product-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .variant-grid {
+        grid-template-columns:
+            repeat(3, minmax(0, 1fr));
+    }
+}
+
+
+/* =========================================================
+   RESPONSIVE — MOBILE
+========================================================= */
+
+@media (max-width: 520px) {
+
+    .add-product-page {
+        padding: 25px 14px 45px;
+    }
+
+    .add-product-card {
+        padding: 19px;
+    }
+
+    .add-product-heading h1 {
+        font-size: 32px;
+    }
+
+    .add-product-header {
+        margin-bottom: 20px;
+        padding-bottom: 20px;
+    }
+
+    .variant-grid {
+        grid-template-columns:
+            repeat(2, minmax(0, 1fr));
+    }
+
+    .uniform-stock-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .add-product-actions {
+        flex-direction: column-reverse;
+        align-items: stretch;
+    }
+
+    .add-product-cancel,
+    .add-product-submit {
+        width: 100%;
+    }
+}

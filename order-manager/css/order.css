@@ -1,0 +1,770 @@
+/* =========================================================
+   FOXIFY — ORDER MANAGER
+   ORDERS PAGE
+   ========================================================= */
+
+
+/* =========================================================
+   PAGE HEADING
+   ========================================================= */
+
+.order-manager-body .om-page-heading {
+    margin-bottom: 35px;
+}
+
+.order-manager-body .om-page-heading .om-eyebrow {
+    display: block;
+
+    margin-bottom: 10px;
+
+    color: #f26722;
+
+    font-family: monospace;
+    font-size: 9px;
+    font-weight: 900;
+
+    letter-spacing: 2px;
+    text-transform: uppercase;
+}
+
+.order-manager-body .om-page-heading h1 {
+    margin: 0;
+
+    color: #f4eee8;
+
+    font-size: clamp(42px, 5vw, 68px);
+    line-height: 0.95;
+
+    font-weight: 900;
+
+    letter-spacing: -3px;
+    text-transform: uppercase;
+}
+
+.order-manager-body .om-page-heading p {
+    margin-top: 14px;
+
+    color: #a29a93;
+
+    font-size: 13px;
+}
+
+
+/* =========================================================
+   STATISTICS
+   ========================================================= */
+
+.order-manager-body .om-stats {
+    display: grid;
+
+    grid-template-columns:
+        repeat(5, minmax(0, 1fr));
+
+    gap: 12px;
+
+    margin-bottom: 25px;
+}
+
+.order-manager-body .om-stat-card {
+    position: relative;
+
+    min-height: 125px;
+
+    padding: 20px;
+
+    background: #151515;
+
+    border: 1px solid rgba(244, 238, 232, 0.12);
+
+    border-radius: 0;
+
+    overflow: hidden;
+
+    transition:
+        border-color 0.2s ease,
+        transform 0.2s ease;
+}
+
+.order-manager-body .om-stat-card:hover {
+    border-color: rgba(242, 103, 34, 0.4);
+
+    transform: translateY(-2px);
+}
+
+.order-manager-body .om-stat-card::before {
+    content: "";
+
+    position: absolute;
+
+    left: 0;
+    top: 0;
+
+    width: 3px;
+    height: 100%;
+
+    background: #f26722;
+}
+
+.order-manager-body .om-stat-label {
+    color: #a29a93;
+
+    font-family: monospace;
+
+    font-size: 8px;
+    font-weight: 900;
+
+    letter-spacing: 1.5px;
+
+    text-transform: uppercase;
+}
+
+.order-manager-body .om-stat-value {
+    margin-top: 10px;
+
+    color: #f4eee8;
+
+    font-size: 34px;
+    line-height: 1;
+
+    font-weight: 900;
+
+    letter-spacing: -1px;
+}
+
+.order-manager-body .om-stat-description {
+    margin-top: 9px;
+
+    color: #6f6964;
+
+    font-size: 9px;
+}
+
+
+/* =========================================================
+   STAT COLOR VARIANTS
+   ========================================================= */
+
+.order-manager-body .om-stat-pending .om-stat-value {
+    color: #f26722;
+}
+
+.order-manager-body .om-stat-unpaid .om-stat-value {
+    color: #ff6565;
+}
+
+.order-manager-body .om-stat-processing .om-stat-value {
+    color: #62a5ff;
+}
+
+.order-manager-body .om-stat-ready .om-stat-value {
+    color: #48d56a;
+}
+
+
+/* =========================================================
+   FILTER PANEL
+   ========================================================= */
+
+.order-manager-body .om-filter-panel {
+    margin-bottom: 25px;
+
+    padding: 22px;
+
+    background: #151515;
+
+    border: 1px solid rgba(244, 238, 232, 0.12);
+
+    border-radius: 0;
+}
+
+.order-manager-body .om-filter-form {
+    display: grid;
+
+    grid-template-columns:
+        minmax(280px, 1fr)
+        180px
+        180px
+        auto;
+
+    align-items: end;
+
+    gap: 14px;
+}
+
+
+/* =========================================================
+   SEARCH
+   ========================================================= */
+
+.order-manager-body .om-search-wrapper label,
+.order-manager-body .om-filter-field label {
+    display: block;
+
+    margin-bottom: 8px;
+
+    color: #a29a93;
+
+    font-family: monospace;
+
+    font-size: 8px;
+    font-weight: 900;
+
+    letter-spacing: 1.2px;
+
+    text-transform: uppercase;
+}
+
+.order-manager-body .om-search-box {
+    position: relative;
+}
+
+.order-manager-body .om-search-icon {
+    position: absolute;
+
+    left: 15px;
+    top: 50%;
+
+    transform: translateY(-50%);
+
+    color: #6f6964;
+
+    font-size: 18px;
+
+    pointer-events: none;
+}
+
+.order-manager-body .om-search-box input {
+    width: 100%;
+    height: 46px;
+
+    padding: 0 15px 0 42px;
+
+    background: #1b1b1b;
+
+    color: #f4eee8;
+
+    border: 1px solid rgba(244, 238, 232, 0.12);
+    border-radius: 0;
+
+    outline: none;
+
+    font-size: 11px;
+
+    transition: border-color 0.2s ease;
+}
+
+.order-manager-body .om-search-box input::placeholder {
+    color: #6f6964;
+}
+
+.order-manager-body .om-search-box input:focus {
+    border-color: #f26722;
+
+    box-shadow:
+        0 0 0 2px rgba(242, 103, 34, 0.08);
+}
+
+
+/* =========================================================
+   SELECTS
+   ========================================================= */
+
+.order-manager-body .om-filter-field select {
+    width: 100%;
+    height: 46px;
+
+    padding: 0 12px;
+
+    background: #1b1b1b;
+
+    color: #f4eee8;
+
+    border: 1px solid rgba(244, 238, 232, 0.12);
+    border-radius: 0;
+
+    outline: none;
+
+    font-size: 10px;
+
+    cursor: pointer;
+}
+
+.order-manager-body .om-filter-field select:focus {
+    border-color: #f26722;
+}
+
+
+/* =========================================================
+   FILTER BUTTONS
+   ========================================================= */
+
+.order-manager-body .om-filter-actions {
+    display: flex;
+
+    gap: 8px;
+}
+
+.order-manager-body .om-btn {
+    min-height: 46px;
+}
+
+
+/* =========================================================
+   SEARCH RESULT
+   ========================================================= */
+
+.order-manager-body .om-search-result {
+    display: flex;
+
+    justify-content: space-between;
+
+    gap: 15px;
+
+    margin-top: 15px;
+    padding-top: 14px;
+
+    border-top: 1px solid rgba(244, 238, 232, 0.08);
+
+    color: #a29a93;
+
+    font-size: 10px;
+}
+
+.order-manager-body .om-search-result strong {
+    color: #f26722;
+}
+
+.order-manager-body .om-search-result span {
+    margin-left: 8px;
+
+    color: #6f6964;
+}
+
+
+/* =========================================================
+   ORDERS PANEL
+   ========================================================= */
+
+.order-manager-body .om-panel {
+    background: #151515;
+
+    border: 1px solid rgba(244, 238, 232, 0.12);
+
+    border-radius: 0;
+
+    overflow: hidden;
+}
+
+.order-manager-body .om-panel-header {
+    display: flex;
+
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 20px;
+
+    padding: 22px 24px;
+
+    background: #1b1b1b;
+
+    border-bottom: 1px solid rgba(244, 238, 232, 0.12);
+}
+
+.order-manager-body .om-panel-eyebrow {
+    display: block;
+
+    margin-bottom: 5px;
+
+    color: #f26722;
+
+    font-family: monospace;
+
+    font-size: 8px;
+    font-weight: 900;
+
+    letter-spacing: 1.5px;
+
+    text-transform: uppercase;
+}
+
+.order-manager-body .om-panel-header h2 {
+    margin: 0;
+
+    color: #f4eee8;
+
+    font-size: 18px;
+    font-weight: 900;
+
+    text-transform: uppercase;
+}
+
+.order-manager-body .om-order-count {
+    color: #a29a93;
+
+    font-family: monospace;
+
+    font-size: 9px;
+
+    white-space: nowrap;
+}
+
+
+/* =========================================================
+   TABLE
+   ========================================================= */
+
+.order-manager-body .om-table-wrapper {
+    width: 100%;
+
+    overflow-x: auto;
+}
+
+.order-manager-body .om-orders-table {
+    width: 100%;
+
+    min-width: 1050px;
+
+    border-collapse: collapse;
+}
+
+.order-manager-body .om-orders-table th {
+    padding: 14px 18px;
+
+    background: #1b1b1b;
+
+    color: #6f6964;
+
+    border-bottom: 1px solid rgba(244, 238, 232, 0.10);
+
+    font-family: monospace;
+
+    font-size: 8px;
+    font-weight: 900;
+
+    letter-spacing: 1.2px;
+
+    text-align: left;
+
+    white-space: nowrap;
+}
+
+.order-manager-body .om-orders-table td {
+    padding: 17px 18px;
+
+    background: #151515;
+
+    color: #f4eee8;
+
+    border-bottom: 1px solid rgba(244, 238, 232, 0.07);
+
+    font-size: 11px;
+
+    vertical-align: middle;
+}
+
+.order-manager-body .om-orders-table tbody tr {
+    transition: background 0.15s ease;
+}
+
+.order-manager-body .om-orders-table tbody tr:hover td {
+    background: #202020;
+}
+
+.order-manager-body .om-orders-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+
+/* =========================================================
+   ORDER INFORMATION
+   ========================================================= */
+
+.order-manager-body .om-order-number {
+    color: #f4eee8;
+
+    font-family: monospace;
+
+    font-size: 10px;
+    font-weight: 900;
+}
+
+.order-manager-body .om-payment-method {
+    margin-top: 5px;
+
+    color: #6f6964;
+
+    font-size: 8px;
+
+    text-transform: uppercase;
+}
+
+.order-manager-body .om-student-name {
+    color: #f4eee8;
+
+    font-weight: 700;
+}
+
+.order-manager-body .om-student-id {
+    margin-top: 4px;
+
+    color: #6f6964;
+
+    font-family: monospace;
+
+    font-size: 8px;
+}
+
+.order-manager-body .om-item-label {
+    margin-left: 3px;
+
+    color: #6f6964;
+
+    font-size: 9px;
+}
+
+.order-manager-body .om-total {
+    color: #f4eee8;
+
+    font-size: 12px;
+    font-weight: 800;
+
+    white-space: nowrap;
+}
+
+
+/* =========================================================
+   PAYMENT BADGES
+   ========================================================= */
+
+.order-manager-body .payment-paid {
+    background: rgba(72, 213, 106, 0.10);
+
+    color: #63c77d;
+
+    border-color: rgba(72, 213, 106, 0.20);
+}
+
+.order-manager-body .payment-unpaid {
+    background: rgba(255, 101, 101, 0.10);
+
+    color: #ff6565;
+
+    border-color: rgba(255, 101, 101, 0.20);
+}
+
+
+/* =========================================================
+   ORDER STATUS
+   ========================================================= */
+
+.order-manager-body .status-pending {
+    background: rgba(242, 103, 34, 0.12);
+
+    color: #f26722;
+
+    border-color: rgba(242, 103, 34, 0.20);
+}
+
+.order-manager-body .status-processing {
+    background: rgba(98, 165, 255, 0.12);
+
+    color: #78a8ee;
+
+    border-color: rgba(98, 165, 255, 0.20);
+}
+
+.order-manager-body .status-ready {
+    background: rgba(72, 213, 106, 0.12);
+
+    color: #63c77d;
+
+    border-color: rgba(72, 213, 106, 0.20);
+}
+
+.order-manager-body .status-collected {
+    background: rgba(56, 207, 192, 0.12);
+
+    color: #72d88b;
+
+    border-color: rgba(56, 207, 192, 0.25);
+}
+
+.order-manager-body .status-cancelled {
+    background: rgba(255, 101, 101, 0.12);
+
+    color: #ed6868;
+
+    border-color: rgba(255, 101, 101, 0.20);
+}
+
+
+/* =========================================================
+   DATE
+   ========================================================= */
+
+.order-manager-body .om-date {
+    color: #a29a93;
+
+    font-size: 9px;
+
+    line-height: 1.6;
+
+    white-space: nowrap;
+}
+
+.order-manager-body .om-date-time {
+    color: #6f6964;
+}
+
+
+/* =========================================================
+   VIEW ORDER
+   ========================================================= */
+
+.order-manager-body .om-view-order {
+    display: inline-flex;
+
+    align-items: center;
+
+    min-height: 34px;
+
+    padding: 0 12px;
+
+    background: transparent;
+
+    color: #f26722;
+
+    border: 1px solid rgba(242, 103, 34, 0.35);
+    border-radius: 0;
+
+    font-size: 8px;
+    font-weight: 900;
+
+    letter-spacing: 0.8px;
+
+    text-decoration: none;
+    text-transform: uppercase;
+
+    transition:
+        background 0.2s ease,
+        color 0.2s ease,
+        border-color 0.2s ease;
+}
+
+.order-manager-body .om-view-order:hover {
+    background: #f26722;
+
+    color: #111;
+
+    border-color: #f26722;
+}
+
+
+/* =========================================================
+   EMPTY STATE
+   ========================================================= */
+
+.order-manager-body .om-empty-state {
+    padding: 70px 20px;
+
+    text-align: center;
+
+    background: #151515;
+}
+
+.order-manager-body .om-empty-icon {
+    margin-bottom: 15px;
+
+    color: #f26722;
+
+    font-size: 30px;
+}
+
+.order-manager-body .om-empty-state h3 {
+    margin: 0;
+
+    color: #f4eee8;
+
+    font-size: 18px;
+}
+
+.order-manager-body .om-empty-state p {
+    margin-top: 8px;
+
+    color: #6f6964;
+
+    font-size: 11px;
+}
+
+
+/* =========================================================
+   RESPONSIVE — 1100px
+   ========================================================= */
+
+@media (max-width: 1100px) {
+
+    .order-manager-body .om-stats {
+        grid-template-columns:
+            repeat(3, minmax(0, 1fr));
+    }
+
+    .order-manager-body .om-filter-form {
+        grid-template-columns:
+            1fr 1fr;
+    }
+
+    .order-manager-body .om-search-wrapper {
+        grid-column: 1 / -1;
+    }
+}
+
+
+/* =========================================================
+   RESPONSIVE — 650px
+   ========================================================= */
+
+@media (max-width: 650px) {
+
+    .order-manager-body .om-main {
+        width: calc(100% - 40px);
+
+        padding: 40px 0 70px;
+    }
+
+    .order-manager-body .om-stats {
+        grid-template-columns: 1fr;
+    }
+
+    .order-manager-body .om-filter-form {
+        grid-template-columns: 1fr;
+    }
+
+    .order-manager-body .om-search-wrapper {
+        grid-column: auto;
+    }
+
+    .order-manager-body .om-filter-actions {
+        width: 100%;
+    }
+
+    .order-manager-body .om-btn {
+        flex: 1;
+    }
+
+    .order-manager-body .om-page-heading h1 {
+        font-size: 44px;
+        letter-spacing: -2px;
+    }
+
+    .order-manager-body .om-panel-header {
+        align-items: flex-start;
+
+        flex-direction: column;
+    }
+
+    .order-manager-body .om-search-result {
+        flex-direction: column;
+
+        gap: 5px;
+    }
+}

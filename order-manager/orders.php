@@ -1,18 +1,33 @@
 <?php
+declare(strict_types=1);
 
 require_once __DIR__ . '/../config/bootstrap.php';
 require_once __DIR__ . '/../config/auth.php';
 
-$user = foxify_require_active_user($pdo, '../login/login.php');
+if (empty($_SESSION['user_id'])) {
+    header('Location: ../login.php');
+    exit;
+}
 
+$currentUserId = (int)($_SESSION['user_id'] ?? 0);
+
+/*
+|--------------------------------------------------------------------------
+| Verify Order Manager Permission
+|--------------------------------------------------------------------------
+*/
 $permissionStmt = $pdo->prepare("
     SELECT status
     FROM foxify_order_manager_permissions
-    WHERE user_id = ?
+    WHERE user_id = :user_id
     LIMIT 1
 ");
-$permissionStmt->execute([$user['id']]);
-$permission = $permissionStmt->fetch(PDO::FETCH_ASSOC);
+
+$permissionStmt->execute([
+    'user_id' => $currentUserId,
+]);
+
+$permission = $permissionStmt->fetch();
 
 if (!$permission || $permission['status'] !== 'active') {
     http_response_code(403);
@@ -24,9 +39,9 @@ if (!$permission || $permission['status'] !== 'active') {
 | Filters
 |--------------------------------------------------------------------------
 */
-
 $orderStatus = trim((string)($_GET['order_status'] ?? ''));
 $paymentStatus = trim((string)($_GET['payment_status'] ?? ''));
+$search = trim((string)($_GET['q'] ?? ''));
 
 $allowedOrderStatuses = [
     'pending',
@@ -49,23 +64,47 @@ if (!in_array($paymentStatus, $allowedPaymentStatuses, true)) {
     $paymentStatus = '';
 }
 
+if (mb_strlen($search) > 100) {
+    $search = mb_substr($search, 0, 100);
+}
+
 /*
 |--------------------------------------------------------------------------
-| Build query
+| Build WHERE Clause
 |--------------------------------------------------------------------------
 */
-
 $where = [];
 $params = [];
 
 if ($orderStatus !== '') {
-    $where[] = 'o.order_status = ?';
-    $params[] = $orderStatus;
+    $where[] = 'o.order_status = :order_status';
+    $params['order_status'] = $orderStatus;
 }
 
 if ($paymentStatus !== '') {
-    $where[] = 'o.payment_status = ?';
-    $params[] = $paymentStatus;
+    $where[] = 'o.payment_status = :payment_status';
+    $params['payment_status'] = $paymentStatus;
+}
+
+/*
+|--------------------------------------------------------------------------
+| Student / Order Search
+|--------------------------------------------------------------------------
+*/
+if ($search !== '') {
+    $where[] = '(
+        o.order_number LIKE :search_order_number
+        OR u.full_name LIKE :search_full_name
+        OR u.student_id LIKE :search_student_id
+        OR u.email LIKE :search_email
+    )';
+
+    $searchValue = '%' . $search . '%';
+
+    $params['search_order_number'] = $searchValue;
+    $params['search_full_name'] = $searchValue;
+    $params['search_student_id'] = $searchValue;
+    $params['search_email'] = $searchValue;
 }
 
 $whereSql = '';
@@ -76,11 +115,10 @@ if ($where) {
 
 /*
 |--------------------------------------------------------------------------
-| Load orders
+| Orders
 |--------------------------------------------------------------------------
 */
-
-$orderStmt = $pdo->prepare("
+$orderSql = "
     SELECT
         o.id,
         o.order_number,
@@ -89,9 +127,10 @@ $orderStmt = $pdo->prepare("
         o.payment_status,
         o.order_status,
         o.created_at,
+
         u.full_name,
-        u.email,
         u.student_id,
+        u.email,
 
         (
             SELECT COALESCE(SUM(oi.quantity), 0)
@@ -101,8 +140,8 @@ $orderStmt = $pdo->prepare("
 
         (
             SELECT COUNT(*)
-            FROM foxify_order_items oi2
-            WHERE oi2.order_id = o.id
+            FROM foxify_order_items oi
+            WHERE oi.order_id = o.id
         ) AS item_types
 
     FROM foxify_orders o
@@ -110,7 +149,7 @@ $orderStmt = $pdo->prepare("
     INNER JOIN users u
         ON u.id = o.user_id
 
-    $whereSql
+    {$whereSql}
 
     ORDER BY
         CASE o.order_status
@@ -122,17 +161,17 @@ $orderStmt = $pdo->prepare("
             ELSE 6
         END,
         o.created_at DESC
-");
+";
 
+$orderStmt = $pdo->prepare($orderSql);
 $orderStmt->execute($params);
-$orders = $orderStmt->fetchAll(PDO::FETCH_ASSOC);
+$orders = $orderStmt->fetchAll();
 
 /*
 |--------------------------------------------------------------------------
-| Summary counts
+| Summary Statistics
 |--------------------------------------------------------------------------
 */
-
 $summaryStmt = $pdo->query("
     SELECT
         COUNT(*) AS total_orders,
@@ -148,7 +187,7 @@ $summaryStmt = $pdo->query("
         SUM(
             CASE
                 WHEN payment_status = 'unpaid'
-                    AND order_status <> 'cancelled'
+                AND order_status <> 'cancelled'
                 THEN 1
                 ELSE 0
             END
@@ -173,25 +212,24 @@ $summaryStmt = $pdo->query("
     FROM foxify_orders
 ");
 
-$summary = $summaryStmt->fetch(PDO::FETCH_ASSOC);
-
-$totalOrders = (int)($summary['total_orders'] ?? 0);
-$pendingOrders = (int)($summary['pending_orders'] ?? 0);
-$unpaidOrders = (int)($summary['unpaid_orders'] ?? 0);
-$preparingOrders = (int)($summary['preparing_orders'] ?? 0);
-$readyOrders = (int)($summary['ready_orders'] ?? 0);
+$summary = $summaryStmt->fetch() ?: [
+    'total_orders' => 0,
+    'pending_orders' => 0,
+    'unpaid_orders' => 0,
+    'preparing_orders' => 0,
+    'ready_orders' => 0,
+];
 
 /*
 |--------------------------------------------------------------------------
 | Helpers
 |--------------------------------------------------------------------------
 */
-
 function order_status_label(string $status): string
 {
     return match ($status) {
         'pending' => 'Pending',
-        'preparing' => 'Preparing',
+        'preparing' => 'Processing',
         'ready' => 'Ready',
         'collected' => 'Collected',
         'cancelled' => 'Cancelled',
@@ -213,19 +251,28 @@ function order_date_label(string $date): string
     $timestamp = strtotime($date);
 
     if ($timestamp === false) {
-        return $date;
+        return htmlspecialchars($date, ENT_QUOTES, 'UTF-8');
     }
 
-    return date('M d, Y', $timestamp) . '<br>' . date('h:i A', $timestamp);
+    return date('M d, Y', $timestamp)
+        . '<br>'
+        . '<span class="om-date-time">'
+        . date('h:i A', $timestamp)
+        . '</span>';
 }
 
-?>
+function e(string $value): string
+{
+    return htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
+}
 
+$currentSearch = e($search);
+$currentOrderStatus = e($orderStatus);
+$currentPaymentStatus = e($paymentStatus);
+?>
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-
     <meta charset="UTF-8">
 
     <meta
@@ -235,33 +282,16 @@ function order_date_label(string $date): string
 
     <title>Orders — FOXIFY Order Manager</title>
 
-    <!-- FOXIFY SHOP BASE -->
-    <link
-        rel="stylesheet"
-        href="../shop/shop.css"
-    >
-
-    <!-- FOXIFY ORDER MANAGER -->
-    <link
-        rel="stylesheet"
-        href="order-manager.css?v=2"
-    >
-
+  <link rel="stylesheet" href="../shop/shop.css">
+<link rel="stylesheet" href="css/order-manager-base.css?v=1">
+<link rel="stylesheet" href="css/order-manager-orders.css?v=1">
 </head>
 
-
-<body class="shop-body order-manager-body">
-
-
-<!-- =========================================================
-     FOXIFY ORDER MANAGER HEADER
-========================================================= -->
+<body class="order-manager-body">
 
 <header class="shop-header">
 
     <div class="shop-header-inner">
-
-        <!-- BRAND -->
 
         <a
             href="index.php"
@@ -276,18 +306,13 @@ function order_date_label(string $date): string
                 FOXIFY
             </span>
 
-            <span class="shop-brand-divider">
-                /
-            </span>
+            <span class="shop-brand-divider"></span>
 
             <span class="shop-brand-section">
                 ORDER MANAGER
             </span>
 
         </a>
-
-
-        <!-- NAVIGATION -->
 
         <nav class="order-manager-nav">
 
@@ -308,9 +333,6 @@ function order_date_label(string $date): string
 
         </nav>
 
-
-        <!-- LOGOUT -->
-
         <form
             action="../logout.php"
             method="POST"
@@ -326,7 +348,7 @@ function order_date_label(string $date): string
                 type="submit"
                 class="shop-logout-button"
             >
-                LOG OUT
+                Logout
             </button>
 
         </form>
@@ -335,554 +357,466 @@ function order_date_label(string $date): string
 
 </header>
 
+<main class="om-main">
 
-<!-- =========================================================
-     MAIN
-========================================================= -->
+    <section class="om-page-heading">
 
-<main class="shop-main">
+        <div>
+            <span class="om-eyebrow">
+                ORDER MANAGEMENT
+            </span>
 
-    <div class="om-main">
+            <h1>
+                Orders
+            </h1>
 
+            <p>
+                Review student orders and manage their fulfillment status.
+            </p>
+        </div>
 
-        <!-- =================================================
-             PAGE HEADING
-        ================================================== -->
+    </section>
 
-        <section class="om-page-heading">
+    <!-- =========================================================
+         STATISTICS
+    ========================================================== -->
+
+    <section class="om-stats">
+
+        <div class="om-stat-card">
+
+            <div class="om-stat-label">
+                Total Orders
+            </div>
+
+            <div class="om-stat-value">
+                <?= (int)$summary['total_orders'] ?>
+            </div>
+
+            <div class="om-stat-description">
+                All student orders
+            </div>
+
+        </div>
+
+        <div class="om-stat-card om-stat-pending">
+
+            <div class="om-stat-label">
+                Pending
+            </div>
+
+            <div class="om-stat-value">
+                <?= (int)$summary['pending_orders'] ?>
+            </div>
+
+            <div class="om-stat-description">
+                Awaiting processing
+            </div>
+
+        </div>
+
+        <div class="om-stat-card om-stat-unpaid">
+
+            <div class="om-stat-label">
+                Unpaid
+            </div>
+
+            <div class="om-stat-value">
+                <?= (int)$summary['unpaid_orders'] ?>
+            </div>
+
+            <div class="om-stat-description">
+                Cash collection
+            </div>
+
+        </div>
+
+        <div class="om-stat-card om-stat-processing">
+
+            <div class="om-stat-label">
+                Processing
+            </div>
+
+            <div class="om-stat-value">
+                <?= (int)$summary['preparing_orders'] ?>
+            </div>
+
+            <div class="om-stat-description">
+                Currently being prepared
+            </div>
+
+        </div>
+
+        <div class="om-stat-card om-stat-ready">
+
+            <div class="om-stat-label">
+                Ready
+            </div>
+
+            <div class="om-stat-value">
+                <?= (int)$summary['ready_orders'] ?>
+            </div>
+
+            <div class="om-stat-description">
+                Waiting for collection
+            </div>
+
+        </div>
+
+    </section>
+
+    <!-- =========================================================
+         SEARCH + FILTERS
+    ========================================================== -->
+
+    <section class="om-filter-panel">
+
+        <form
+            method="GET"
+            action="orders.php"
+            class="om-filter-form"
+        >
+
+            <div class="om-search-wrapper">
+
+                <label for="order-search">
+                    Search Student / Order
+                </label>
+
+                <div class="om-search-box">
+
+                    <span class="om-search-icon">
+                        ⌕
+                    </span>
+
+                    <input
+                        type="search"
+                        id="order-search"
+                        name="q"
+                        value="<?= $currentSearch ?>"
+                        placeholder="Name, Student ID, email, or order number..."
+                        autocomplete="off"
+                    >
+
+                </div>
+
+            </div>
+
+            <div class="om-filter-field">
+
+                <label for="order-status">
+                    Order Status
+                </label>
+
+                <select
+                    id="order-status"
+                    name="order_status"
+                >
+
+                    <option value="">
+                        All statuses
+                    </option>
+
+                    <option
+                        value="pending"
+                        <?= $orderStatus === 'pending' ? 'selected' : '' ?>
+                    >
+                        Pending
+                    </option>
+
+                    <option
+                        value="preparing"
+                        <?= $orderStatus === 'preparing' ? 'selected' : '' ?>
+                    >
+                        Processing
+                    </option>
+
+                    <option
+                        value="ready"
+                        <?= $orderStatus === 'ready' ? 'selected' : '' ?>
+                    >
+                        Ready
+                    </option>
+
+                    <option
+                        value="collected"
+                        <?= $orderStatus === 'collected' ? 'selected' : '' ?>
+                    >
+                        Collected
+                    </option>
+
+                    <option
+                        value="cancelled"
+                        <?= $orderStatus === 'cancelled' ? 'selected' : '' ?>
+                    >
+                        Cancelled
+                    </option>
+
+                </select>
+
+            </div>
+
+            <div class="om-filter-field">
+
+                <label for="payment-status">
+                    Payment
+                </label>
+
+                <select
+                    id="payment-status"
+                    name="payment_status"
+                >
+
+                    <option value="">
+                        All payments
+                    </option>
+
+                    <option
+                        value="unpaid"
+                        <?= $paymentStatus === 'unpaid' ? 'selected' : '' ?>
+                    >
+                        Unpaid
+                    </option>
+
+                    <option
+                        value="paid"
+                        <?= $paymentStatus === 'paid' ? 'selected' : '' ?>
+                    >
+                        Paid
+                    </option>
+
+                </select>
+
+            </div>
+
+            <div class="om-filter-actions">
+
+                <button
+                    type="submit"
+                    class="om-btn om-btn-primary"
+                >
+                    Search
+                </button>
+
+                <a
+                    href="orders.php"
+                    class="om-btn om-btn-secondary"
+                >
+                    Clear
+                </a>
+
+            </div>
+
+        </form>
+
+        <?php if ($search !== ''): ?>
+
+            <div class="om-search-result">
+
+                Searching for:
+                <strong><?= e($search) ?></strong>
+
+                <span>
+                    <?= count($orders) ?>
+                    result<?= count($orders) === 1 ? '' : 's' ?>
+                </span>
+
+            </div>
+
+        <?php endif; ?>
+
+    </section>
+
+    <!-- =========================================================
+         ORDERS TABLE
+    ========================================================== -->
+
+    <section class="om-panel">
+
+        <div class="om-panel-header">
 
             <div>
+                <span class="om-panel-eyebrow">
+                    ORDER QUEUE
+                </span>
 
-                <p class="om-eyebrow">
-                    ORDER MANAGEMENT
-                </p>
+                <h2>
+                    Student Orders
+                </h2>
+            </div>
 
-                <h1>
-                    ORDERS
-                </h1>
+            <span class="om-order-count">
+                <?= count($orders) ?>
+                order<?= count($orders) === 1 ? '' : 's' ?>
+            </span>
+
+        </div>
+
+        <?php if (!$orders): ?>
+
+            <div class="om-empty-state">
+
+                <div class="om-empty-icon">
+                    —
+                </div>
+
+                <h3>
+                    No orders found
+                </h3>
 
                 <p>
-                    Review student orders and manage their fulfillment status.
+                    Try changing your search or filters.
                 </p>
 
             </div>
 
-        </section>
+        <?php else: ?>
 
+            <div class="om-table-wrapper">
 
-        <!-- =================================================
-             SUMMARY
-        ================================================== -->
+                <table class="om-orders-table">
 
-        <section class="om-stat-grid">
+                    <thead>
 
+                        <tr>
+                            <th>ORDER</th>
+                            <th>STUDENT</th>
+                            <th>ITEMS</th>
+                            <th>TOTAL</th>
+                            <th>PAYMENT</th>
+                            <th>STATUS</th>
+                            <th>DATE</th>
+                            <th>ACTION</th>
+                        </tr>
 
-            <!-- TOTAL -->
+                    </thead>
 
-            <article class="om-stat-card">
+                    <tbody>
 
-                <span class="om-stat-label">
-                    TOTAL ORDERS
-                </span>
+                    <?php foreach ($orders as $order): ?>
 
-                <strong>
-                    <?= $totalOrders ?>
-                </strong>
+                        <?php
+                        $status = (string)$order['order_status'];
+                        $payment = (string)$order['payment_status'];
 
-                <span class="om-stat-note">
-                    All orders
-                </span>
+                        $statusClass = match ($status) {
+                            'pending' => 'status-pending',
+                            'preparing' => 'status-processing',
+                            'ready' => 'status-ready',
+                            'collected' => 'status-collected',
+                            'cancelled' => 'status-cancelled',
+                            default => '',
+                        };
 
-            </article>
+                        $paymentClass = $payment === 'paid'
+                            ? 'payment-paid'
+                            : 'payment-unpaid';
+                        ?>
 
+                        <tr>
 
-            <!-- PENDING -->
+                            <td>
 
-            <article class="om-stat-card">
+                                <div class="om-order-number">
+                                    <?= e((string)$order['order_number']) ?>
+                                </div>
 
-                <span class="om-stat-label">
-                    PENDING
-                </span>
+                                <div class="om-payment-method">
+                                    <?= e(ucfirst((string)$order['payment_method'])) ?>
+                                </div>
 
-                <strong>
-                    <?= $pendingOrders ?>
-                </strong>
+                            </td>
 
-                <span class="om-stat-note">
-                    Awaiting payment
-                </span>
+                            <td>
 
-            </article>
+                                <div class="om-student-name">
+                                    <?= e((string)$order['full_name']) ?>
+                                </div>
 
+                                <div class="om-student-id">
 
-            <!-- UNPAID -->
+                                    <?php if (!empty($order['student_id'])): ?>
 
-            <article class="om-stat-card">
+                                        <?= e((string)$order['student_id']) ?>
 
-                <span class="om-stat-label">
-                    UNPAID
-                </span>
+                                    <?php else: ?>
 
-                <strong>
-                    <?= $unpaidOrders ?>
-                </strong>
+                                        <?= e((string)$order['email']) ?>
 
-                <span class="om-stat-note">
-                    Cash collection
-                </span>
+                                    <?php endif; ?>
 
-            </article>
+                                </div>
 
+                            </td>
 
-            <!-- PREPARING -->
+                            <td>
 
-            <article class="om-stat-card">
+                                <strong>
+                                    <?= (int)$order['item_quantity'] ?>
+                                </strong>
 
-                <span class="om-stat-label">
-                    PREPARING
-                </span>
+                                <span class="om-item-label">
+                                    item<?= (int)$order['item_quantity'] === 1 ? '' : 's' ?>
+                                </span>
 
-                <strong>
-                    <?= $preparingOrders ?>
-                </strong>
+                            </td>
 
-                <span class="om-stat-note">
-                    Being prepared
-                </span>
+                            <td>
 
-            </article>
+                                <strong class="om-total">
+                                    ₱<?= number_format((float)$order['total_amount'], 2) ?>
+                                </strong>
 
+                            </td>
 
-            <!-- READY -->
+                            <td>
 
-            <article class="om-stat-card">
+                                <span class="om-payment-badge <?= $paymentClass ?>">
+                                    <?= e(payment_status_label($payment)) ?>
+                                </span>
 
-                <span class="om-stat-label">
-                    READY
-                </span>
+                            </td>
 
-                <strong>
-                    <?= $readyOrders ?>
-                </strong>
+                            <td>
 
-                <span class="om-stat-note">
-                    For collection
-                </span>
+                                <span class="om-status-badge <?= $statusClass ?>">
+                                    <?= e(order_status_label($status)) ?>
+                                </span>
 
-            </article>
+                            </td>
 
+                            <td class="om-date">
 
-        </section>
+                                <?= order_date_label((string)$order['created_at']) ?>
 
+                            </td>
 
-        <!-- =================================================
-             FILTERS
-        ================================================== -->
+                            <td>
 
-        <section class="om-panel">
+                                <a
+                                    href="order-details.php?id=<?= (int)$order['id'] ?>"
+                                    class="om-view-order"
+                                >
+                                    View Order
+                                </a>
 
+                            </td>
 
-            <div class="om-panel-header">
+                        </tr>
 
-                <div>
+                    <?php endforeach; ?>
 
-                    <p class="om-eyebrow">
-                        FILTER ORDERS
-                    </p>
+                    </tbody>
 
-                    <h2>
-                        ORDER QUEUE
-                    </h2>
-
-                </div>
+                </table>
 
             </div>
 
+        <?php endif; ?>
 
-            <form
-                method="get"
-                action="orders.php"
-                class="om-filter-form"
-            >
-
-
-                <!-- ORDER STATUS -->
-
-                <div class="om-filter-field">
-
-                    <label for="order_status">
-                        ORDER STATUS
-                    </label>
-
-                    <select
-                        id="order_status"
-                        name="order_status"
-                    >
-
-                        <option value="">
-                            All order statuses
-                        </option>
-
-                        <?php foreach ($allowedOrderStatuses as $status): ?>
-
-                            <option
-                                value="<?= foxify_e($status) ?>"
-                                <?= $orderStatus === $status ? 'selected' : '' ?>
-                            >
-                                <?= foxify_e(order_status_label($status)) ?>
-                            </option>
-
-                        <?php endforeach; ?>
-
-                    </select>
-
-                </div>
-
-
-                <!-- PAYMENT STATUS -->
-
-                <div class="om-filter-field">
-
-                    <label for="payment_status">
-                        PAYMENT STATUS
-                    </label>
-
-                    <select
-                        id="payment_status"
-                        name="payment_status"
-                    >
-
-                        <option value="">
-                            All payment statuses
-                        </option>
-
-                        <?php foreach ($allowedPaymentStatuses as $status): ?>
-
-                            <option
-                                value="<?= foxify_e($status) ?>"
-                                <?= $paymentStatus === $status ? 'selected' : '' ?>
-                            >
-                                <?= foxify_e(payment_status_label($status)) ?>
-                            </option>
-
-                        <?php endforeach; ?>
-
-                    </select>
-
-                </div>
-
-
-                <!-- ACTIONS -->
-
-                <div class="om-filter-actions">
-
-                    <button
-                        type="submit"
-                        class="om-button om-button-primary"
-                    >
-                        APPLY FILTER
-                    </button>
-
-                    <a
-                        href="orders.php"
-                        class="om-button om-button-secondary"
-                    >
-                        CLEAR
-                    </a>
-
-                </div>
-
-
-            </form>
-
-        </section>
-
-
-        <!-- =================================================
-             ORDERS TABLE
-        ================================================== -->
-
-        <section class="om-panel">
-
-
-            <div class="om-panel-header">
-
-                <div>
-
-                    <p class="om-eyebrow">
-                        STUDENT ORDERS
-                    </p>
-
-                    <h2>
-                        <?= count($orders) ?>
-                        ORDER<?= count($orders) === 1 ? '' : 'S' ?>
-                    </h2>
-
-                </div>
-
-            </div>
-
-
-            <?php if (!$orders): ?>
-
-
-                <!-- EMPTY -->
-
-                <div class="om-empty-state">
-
-                    <div class="om-empty-icon">
-                        —
-                    </div>
-
-                    <h3>
-                        No orders found
-                    </h3>
-
-                    <p>
-                        There are currently no orders matching your selected filters.
-                    </p>
-
-                </div>
-
-
-            <?php else: ?>
-
-
-                <!-- TABLE -->
-
-                <div class="om-table-wrap">
-
-                    <table class="om-table">
-
-                        <thead>
-
-                            <tr>
-
-                                <th>
-                                    ORDER
-                                </th>
-
-                                <th>
-                                    STUDENT
-                                </th>
-
-                                <th>
-                                    ITEMS
-                                </th>
-
-                                <th>
-                                    TOTAL
-                                </th>
-
-                                <th>
-                                    PAYMENT
-                                </th>
-
-                                <th>
-                                    STATUS
-                                </th>
-
-                                <th>
-                                    DATE
-                                </th>
-
-                                <th>
-                                    ACTION
-                                </th>
-
-                            </tr>
-
-                        </thead>
-
-
-                        <tbody>
-
-
-                        <?php foreach ($orders as $order): ?>
-
-
-                            <tr>
-
-
-                                <!-- ORDER NUMBER -->
-
-                                <td>
-
-                                    <strong class="om-order-number">
-
-                                        <?= foxify_e($order['order_number']) ?>
-
-                                    </strong>
-
-                                </td>
-
-
-                                <!-- STUDENT -->
-
-                                <td>
-
-                                    <div class="om-student-cell">
-
-                                        <strong>
-                                            <?= foxify_e($order['full_name']) ?>
-                                        </strong>
-
-
-                                        <?php if (!empty($order['student_id'])): ?>
-
-                                            <span>
-                                                <?= foxify_e($order['student_id']) ?>
-                                            </span>
-
-                                        <?php else: ?>
-
-                                            <span>
-                                                <?= foxify_e($order['email']) ?>
-                                            </span>
-
-                                        <?php endif; ?>
-
-
-                                    </div>
-
-                                </td>
-
-
-                                <!-- ITEMS -->
-
-                                <td>
-
-                                    <span class="om-item-count">
-
-                                        <?= (int)$order['item_quantity'] ?>
-
-                                        item<?= (int)$order['item_quantity'] === 1 ? '' : 's' ?>
-
-                                    </span>
-
-                                    <small>
-
-                                        <?= (int)$order['item_types'] ?>
-
-                                        product<?= (int)$order['item_types'] === 1 ? '' : 's' ?>
-
-                                    </small>
-
-                                </td>
-
-
-                                <!-- TOTAL -->
-
-                                <td>
-
-                                    <strong class="om-order-total">
-
-                                        ₱<?= number_format(
-                                            (float)$order['total_amount'],
-                                            2
-                                        ) ?>
-
-                                    </strong>
-
-                                </td>
-
-
-                                <!-- PAYMENT -->
-
-                                <td>
-
-                                    <span
-                                        class="
-                                            om-payment-badge
-                                            om-payment-<?= foxify_e($order['payment_status']) ?>
-                                        "
-                                    >
-
-                                        <?= foxify_e(
-                                            payment_status_label(
-                                                $order['payment_status']
-                                            )
-                                        ) ?>
-
-                                    </span>
-
-                                </td>
-
-
-                                <!-- STATUS -->
-
-                                <td>
-
-                                    <span
-                                        class="
-                                            om-status-badge
-                                            om-status-<?= foxify_e($order['order_status']) ?>
-                                        "
-                                    >
-
-                                        <?= foxify_e(
-                                            order_status_label(
-                                                $order['order_status']
-                                            )
-                                        ) ?>
-
-                                    </span>
-
-                                </td>
-
-
-                                <!-- DATE -->
-
-                                <td>
-
-                                    <span class="om-date">
-
-                                        <?= order_date_label(
-                                            $order['created_at']
-                                        ) ?>
-
-                                    </span>
-
-                                </td>
-
-
-                                <!-- ACTION -->
-
-                                <td>
-
-                                    <a
-                                        href="order-details.php?id=<?= (int)$order['id'] ?>"
-                                        class="om-table-action"
-                                    >
-                                        VIEW
-                                    </a>
-
-                                </td>
-
-
-                            </tr>
-
-
-                        <?php endforeach; ?>
-
-
-                        </tbody>
-
-                    </table>
-
-                </div>
-
-
-            <?php endif; ?>
-
-
-        </section>
-
-
-    </div>
+    </section>
 
 </main>
-
 
 </body>
 </html>

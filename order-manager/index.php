@@ -75,8 +75,8 @@ function order_manager_status_label(string $status): string
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Order Manager Dashboard | FOXIFY</title>
 
-    <link rel="stylesheet" href="../shop/shop.css">
-    <link rel="stylesheet" href="order-manager.css">
+  <link rel="stylesheet" href="../shop/shop.css">
+<link rel="stylesheet" href="css/dashboard.css?v=1">
 </head>
 
 <body class="shop-body order-manager-body">
