@@ -222,6 +222,58 @@ if (
 ) {
     $section = 'store';
 }
+/*
+|--------------------------------------------------------------------------
+| LOAD STUDENT ORDERS
+|--------------------------------------------------------------------------
+*/
+
+$studentOrders = [];
+
+if ($section === 'orders') {
+
+    $orderStatement = $pdo->prepare(
+        "SELECT
+            o.id,
+            o.order_number,
+            o.total_amount,
+            o.payment_method,
+            o.payment_status,
+            o.order_status,
+            o.created_at,
+            o.ready_at,
+            o.collected_at,
+            o.cancelled_at,
+            COUNT(oi.id) AS item_count
+
+         FROM foxify_orders o
+
+         LEFT JOIN foxify_order_items oi
+            ON oi.order_id = o.id
+
+         WHERE o.user_id = :user_id
+
+         GROUP BY
+            o.id,
+            o.order_number,
+            o.total_amount,
+            o.payment_method,
+            o.payment_status,
+            o.order_status,
+            o.created_at,
+            o.ready_at,
+            o.collected_at,
+            o.cancelled_at
+
+         ORDER BY o.created_at DESC, o.id DESC"
+    );
+
+    $orderStatement->execute([
+        'user_id' => (int) $user['id'],
+    ]);
+
+    $studentOrders = $orderStatement->fetchAll();
+}
 
 /*
 |--------------------------------------------------------------------------
@@ -1243,17 +1295,19 @@ if (is_array($shopFlash)) {
     </section>
 
 
-    <?php elseif ($section === 'orders'): ?>
+  <?php elseif ($section === 'orders'): ?>
 
-        <section class="account-section">
+    <section class="account-section orders-page">
 
-            <p class="shop-eyebrow">
-                FOXIFY / PURCHASE HISTORY
-            </p>
+        <p class="shop-eyebrow">
+            FOXIFY / PURCHASE HISTORY
+        </p>
 
-            <h1>
-                MY ORDERS<span>.</span>
-            </h1>
+        <h1>
+            MY ORDERS<span>.</span>
+        </h1>
+
+        <?php if ($studentOrders === []): ?>
 
             <div class="shop-empty-state">
 
@@ -1262,12 +1316,11 @@ if (is_array($shopFlash)) {
                 </span>
 
                 <h3>
-                    Your order history will appear here.
+                    No orders yet.
                 </h3>
 
                 <p>
-                    Order records and status tracking will be connected
-                    after checkout and order processing are implemented.
+                    Your completed purchases will appear here.
                 </p>
 
             </div>
@@ -1280,7 +1333,182 @@ if (is_array($shopFlash)) {
                 <span aria-hidden="true">→</span>
             </a>
 
-        </section>
+        <?php else: ?>
+
+            <div class="orders-list">
+
+                <?php foreach ($studentOrders as $order): ?>
+
+                    <?php
+                    $orderStatus = strtolower(
+                        (string) $order['order_status']
+                    );
+
+                    $paymentStatus = strtolower(
+                        (string) $order['payment_status']
+                    );
+
+                    $itemCount = (int) $order['item_count'];
+
+                    $orderDate = new DateTime(
+                        (string) $order['created_at']
+                    );
+                    ?>
+
+                    <article class="order-card">
+
+                        <div class="order-card-top">
+
+                            <div>
+                                <span class="order-card-label">
+                                    ORDER
+                                </span>
+
+                                <h2>
+                                    <?= foxify_e(
+                                        $order['order_number']
+                                    ) ?>
+                                </h2>
+                            </div>
+
+                            <span
+                                class="order-status-badge order-status-<?= foxify_e(
+                                    $orderStatus
+                                ) ?>"
+                            >
+                                <?= foxify_e(
+                                    strtoupper(
+                                        $order['order_status']
+                                    )
+                                ) ?>
+                            </span>
+
+                        </div>
+
+                        <div class="order-card-divider"></div>
+
+                        <div class="order-card-details">
+
+                            <div class="order-detail">
+<?php if (
+    in_array(
+        $orderStatus,
+        ['collected', 'cancelled'],
+        true
+    )
+): ?>
+
+    <div class="order-card-actions">
+
+        <form
+            action="delete-order.php"
+            method="POST"
+            onsubmit="return confirm('Are you sure you want to delete this order? This cannot be undone.');"
+        >
+
+            <input
+                type="hidden"
+                name="csrf_token"
+                value="<?= foxify_e(foxify_csrf_token()) ?>"
+            >
+
+            <input
+                type="hidden"
+                name="order_id"
+                value="<?= (int) $order['id'] ?>"
+            >
+
+            <button
+                type="submit"
+                class="order-delete-button"
+            >
+                DELETE ORDER
+            </button>
+
+        </form>
+
+    </div>
+
+<?php endif; ?>
+                                <span>
+                                    DATE
+                                </span>
+
+                                <strong>
+                                    <?= foxify_e(
+                                        $orderDate->format(
+                                            'M d, Y • h:i A'
+                                        )
+                                    ) ?>
+                                </strong>
+
+                            </div>
+
+                            <div class="order-detail">
+
+                                <span>
+                                    ITEMS
+                                </span>
+
+                                <strong>
+                                    <?= $itemCount ?>
+                                    <?= $itemCount === 1
+                                        ? 'ITEM'
+                                        : 'ITEMS' ?>
+                                </strong>
+
+                            </div>
+
+                            <div class="order-detail">
+
+                                <span>
+                                    PAYMENT
+                                </span>
+
+                                <strong>
+                                    <?= foxify_e(
+                                        strtoupper(
+                                            $order['payment_status']
+                                        )
+                                    ) ?>
+                                </strong>
+
+                            </div>
+
+                            <div class="order-detail">
+
+                                <span>
+                                    TOTAL
+                                </span>
+
+                                <strong class="order-total">
+                                    ₱<?= number_format(
+                                        (float) $order['total_amount'],
+                                        2
+                                    ) ?>
+                                </strong>
+
+                            </div>
+
+                        </div>
+
+                    </article>
+
+                <?php endforeach; ?>
+
+            </div>
+
+            <a
+                class="shop-secondary-button"
+                href="index.php"
+            >
+                CONTINUE BROWSING
+                <span aria-hidden="true">→</span>
+            </a>
+
+        <?php endif; ?>
+
+    </section>
 
 
     <?php elseif ($section === 'profile'): ?>
