@@ -92,8 +92,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $organization = trim($_POST['organization'] ?? '');
     $stockQuantity = trim($_POST['stock_quantity'] ?? '0');
     $status = trim($_POST['status'] ?? 'available');
-
-    $isUniform = strtolower($category) === 'uniform';
+    
+$isUniform = in_array(
+    strtolower(trim($category)),
+    ['uniform', 'intrams'],
+    true
+);
 
     /*
     |--------------------------------------------------------------------------
@@ -132,7 +136,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors[] = 'Category is required.';
     }
 
-    if (!in_array($organization, ['CSS', 'FITS', 'AIMS'], true)) {
+    if (!in_array($organization, ['CSS', 'FITS', 'AIMS', 'CITE'], true)) {
         $errors[] = 'Please select a valid organization.';
     }
 
@@ -741,6 +745,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 AIMS
                             </option>
 
+                             <option
+                                value="CITE"
+                                <?= $organization === 'CITE'
+                                   ? 'selected'
+                                   : '' ?>
+                            >
+                                  CITE
+                            </option>
+                            
+
                         </select>
 
                         <small>
@@ -1026,14 +1040,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         function updateInventoryFields() {
 
-            const isUniform =
-                categoryInput.value
-                    .trim()
-                    .toLowerCase() === 'uniform';
+           const isUniform = ['uniform', 'intrams'].includes(
+    categoryInput.value.trim().toLowerCase()
+);
 
-            uniformStockPanel.hidden = !isUniform;
-
-            regularStockGroup.hidden = isUniform;
+uniformStockPanel.hidden = !isUniform;
+regularStockGroup.hidden = isUniform;
 
             regularStockInput.required = !isUniform;
 

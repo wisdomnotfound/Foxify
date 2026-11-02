@@ -144,6 +144,79 @@ $productStatement->execute([
 ]);
 
 $organizationProducts = $productStatement->fetchAll();
+/*
+|--------------------------------------------------------------------------
+| LOAD SHARED CITE PRODUCTS
+|--------------------------------------------------------------------------
+|
+| CITE merchandise is available to every student regardless of their
+| selected organization.
+|
+| Inventory rules are the same as organization merchandise:
+|
+| 1. Products with variants use variant stock.
+| 2. Products without variants use product stock.
+| 3. Products only appear when they have available stock.
+|
+|--------------------------------------------------------------------------
+*/
+
+$citeProductStatement = $pdo->prepare(
+    "SELECT
+        p.id,
+        p.product_name,
+        p.description,
+        p.price,
+        p.category,
+        p.organization,
+        p.image,
+        p.stock_quantity,
+        p.status,
+
+        CASE
+            WHEN variant_totals.product_id IS NOT NULL
+                THEN variant_totals.total_stock
+            ELSE p.stock_quantity
+        END AS display_stock,
+
+        CASE
+            WHEN variant_totals.product_id IS NOT NULL
+                THEN 1
+            ELSE 0
+        END AS has_variants
+
+     FROM foxify_products p
+
+     LEFT JOIN (
+        SELECT
+            product_id,
+            SUM(stock_quantity) AS total_stock
+        FROM foxify_product_variants
+        GROUP BY product_id
+     ) AS variant_totals
+        ON variant_totals.product_id = p.id
+
+     WHERE p.organization = 'CITE'
+       AND p.status = 'available'
+
+       AND (
+            (
+                variant_totals.product_id IS NOT NULL
+                AND variant_totals.total_stock > 0
+            )
+            OR
+            (
+                variant_totals.product_id IS NULL
+                AND p.stock_quantity > 0
+            )
+       )
+
+     ORDER BY p.created_at DESC, p.id DESC"
+);
+
+$citeProductStatement->execute();
+
+$citeProducts = $citeProductStatement->fetchAll();
 
 /*
 |--------------------------------------------------------------------------
@@ -161,13 +234,15 @@ $organizationProducts = $productStatement->fetchAll();
 
 $productVariants = [];
 
-if ($organizationProducts !== []) {
+if ($organizationProducts !== [] || $citeProducts !== []) {
 
-    $productIds = array_map(
-        static fn(array $product): int => (int) $product['id'],
-        $organizationProducts
-    );
-
+  $productIds = array_map(
+    static fn(array $product): int => (int) $product['id'],
+    array_merge(
+        $organizationProducts,
+        $citeProducts
+    )
+);
     $placeholders = implode(
         ',',
         array_fill(0, count($productIds), '?')
@@ -609,10 +684,11 @@ if (is_array($shopFlash)) {
 
                         $variants = $productVariants[$productId] ?? [];
 
-                        $isUniform = strcasecmp(
-                            trim((string) $product['category']),
-                            'Uniform'
-                        ) === 0;
+                        $isUniform = in_array(
+    strtolower(trim((string) $product['category'])),
+    ['uniform', 'intrams'],
+    true
+);
                         ?>
 
                         <article class="organization-product-card">
@@ -869,154 +945,316 @@ if (is_array($shopFlash)) {
         </section>
 
 
-        <!-- SHARED CITE MERCHANDISE -->
+      <!-- SHARED CITE MERCHANDISE -->
 
-        <section class="shop-section cite-section">
+<section class="shop-section cite-section">
 
-            <div class="shop-section-heading">
+    <div class="shop-section-heading">
 
-                <div>
+        <div>
 
-                    <p class="shop-eyebrow">
-                        02 / AVAILABLE TO EVERY ACCOUNT
-                    </p>
-
-                    <h2>
-                        CITE <span>ESSENTIALS.</span>
-                    </h2>
-
-                </div>
-
-                <span class="category-tag cite-tag">
-                    ALL CITE
-                </span>
-
-            </div>
-
-
-            <p class="section-description">
-                CITE merchandise is included automatically,
-                regardless of which organization you select.
+            <p class="shop-eyebrow">
+                02 / AVAILABLE TO EVERY ACCOUNT
             </p>
 
+            <h2>
+                CITE <span>ESSENTIALS.</span>
+            </h2>
 
-            <div class="cite-product-grid">
+        </div>
 
-                <article class="cite-product-card">
+        <span class="category-tag cite-tag">
+            ALL CITE
+        </span>
 
-                    <div class="cite-product-image">
+    </div>
 
-                        <img
-                            src="../images/cite-intrams.png"
-                            alt="CITE intramural merchandise"
-                            loading="lazy"
-                        >
+
+    <p class="section-description">
+        CITE merchandise is included automatically,
+        regardless of which organization you select.
+    </p>
+
+
+    <?php if ($citeProducts !== []): ?>
+
+        <div class="organization-product-grid">
+
+            <?php foreach ($citeProducts as $product): ?>
+
+                <?php
+                $productId = (int) $product['id'];
+
+                $hasVariants = (bool) $product['has_variants'];
+
+                $variants = $productVariants[$productId] ?? [];
+
+               $isUniform = in_array(
+    strtolower(trim((string) $product['category'])),
+    ['uniform', 'intrams'],
+    true
+);
+                ?>
+
+                <article class="organization-product-card cite-product-card">
+
+                    <div class="organization-product-image cite-product-image">
+
+                        <?php if (!empty($product['image'])): ?>
+
+                           <img
+    src="../images/products/<?= foxify_e($product['image']) ?>"
+    alt="<?= foxify_e($product['product_name']) ?>"
+    loading="lazy"
+>
+
+                        <?php else: ?>
+
+                            <div class="organization-product-no-image">
+                                CITE
+                            </div>
+
+                        <?php endif; ?>
 
                     </div>
 
-                    <div class="cite-product-info">
 
-                        <p class="product-code">
-                            CITE / 001
-                        </p>
+                    <div class="organization-product-info cite-product-info">
+
+                        <div class="organization-product-topline">
+
+                            <span>
+                                CITE
+                                /
+                                <?= foxify_e($product['category']) ?>
+                            </span>
+
+                            <span>
+                                <?= (int) $product['display_stock'] ?>
+                                IN STOCK
+                            </span>
+
+                        </div>
+
 
                         <h3>
-                            CITE INTRAMS
+                            <?= foxify_e($product['product_name']) ?>
                         </h3>
 
-                        <p>
-                            Official CITE intramural merchandise.
-                        </p>
 
-                        <span class="product-status">
-                            CATALOG SETUP NEXT
-                        </span>
+                        <?php if (!empty($product['description'])): ?>
+
+                            <p>
+                                <?= foxify_e($product['description']) ?>
+                            </p>
+
+                        <?php endif; ?>
+
+
+                        <?php if ($isUniform && $hasVariants && $variants !== []): ?>
+
+                            <div class="product-size-section">
+
+                                <div class="product-size-heading">
+
+                                    <span>
+                                        SIZE AVAILABILITY
+                                    </span>
+
+                                    <span>
+                                        <?= count($variants) ?> SIZES
+                                    </span>
+
+                                </div>
+
+
+                                <div class="product-size-grid">
+
+                                    <?php foreach ($variants as $variant): ?>
+
+                                        <?php
+                                        $variantStock =
+                                            (int) $variant['stock_quantity'];
+
+                                        $variantSize =
+                                            (string) $variant['size'];
+
+                                        $isInStock =
+                                            $variantStock > 0;
+                                        ?>
+
+                                        <div
+                                            class="product-size-item <?= $isInStock
+                                                ? 'is-in-stock'
+                                                : 'is-out-of-stock' ?>"
+                                        >
+
+                                            <strong>
+                                                <?= foxify_e($variantSize) ?>
+                                            </strong>
+
+                                            <span>
+
+                                                <?php if ($isInStock): ?>
+
+                                                    <?= $variantStock ?>
+                                                    available
+
+                                                <?php else: ?>
+
+                                                    OUT OF STOCK
+
+                                                <?php endif; ?>
+
+                                            </span>
+
+                                        </div>
+
+                                    <?php endforeach; ?>
+
+                                </div>
+
+                            </div>
+
+                        <?php endif; ?>
+
+
+                        <div class="organization-product-bottom">
+
+                            <strong>
+                                ₱<?= number_format(
+                                    (float) $product['price'],
+                                    2
+                                ) ?>
+                            </strong>
+
+                            <span>
+                                AVAILABLE
+                            </span>
+
+                        </div>
+
+
+                        <form
+                            class="add-to-cart-form"
+                            action="cart-actions.php"
+                            method="post"
+                        >
+
+                            <input
+                                type="hidden"
+                                name="csrf_token"
+                                value="<?= foxify_e(foxify_csrf_token()) ?>"
+                            >
+
+                            <input
+                                type="hidden"
+                                name="action"
+                                value="add"
+                            >
+
+                            <input
+                                type="hidden"
+                                name="product_id"
+                                value="<?= $productId ?>"
+                            >
+
+
+                            <?php if ($isUniform && $hasVariants): ?>
+
+                                <?php
+                                $availableVariants = array_filter(
+                                    $variants,
+                                    static fn(array $variant): bool =>
+                                        (int) $variant['stock_quantity'] > 0
+                                );
+                                ?>
+
+                                <label for="cite-size-<?= $productId ?>">
+                                    SELECT SIZE
+                                </label>
+
+                                <select
+                                    id="cite-size-<?= $productId ?>"
+                                    name="variant_id"
+                                    required
+                                >
+
+                                    <option value="">
+                                        Choose your size
+                                    </option>
+
+                                    <?php foreach ($availableVariants as $variant): ?>
+
+                                        <option
+                                            value="<?= (int) $variant['id'] ?>"
+                                        >
+                                            <?= foxify_e($variant['size']) ?>
+                                            —
+                                            <?= (int) $variant['stock_quantity'] ?>
+                                            available
+                                        </option>
+
+                                    <?php endforeach; ?>
+
+                                </select>
+
+                            <?php endif; ?>
+
+
+                            <label for="cite-quantity-<?= $productId ?>">
+                                QUANTITY
+                            </label>
+
+                            <input
+                                id="cite-quantity-<?= $productId ?>"
+                                type="number"
+                                name="quantity"
+                                value="1"
+                                min="1"
+                                max="<?= (int) $product['display_stock'] ?>"
+                                required
+                            >
+
+
+                            <button type="submit">
+                                ADD TO CART
+                                <span aria-hidden="true">+</span>
+                            </button>
+
+                        </form>
 
                     </div>
 
                 </article>
 
+            <?php endforeach; ?>
 
-                <article class="cite-product-card">
+        </div>
 
-                    <div class="cite-product-image">
+    <?php else: ?>
 
-                        <img
-                            src="../images/cite-lanyard.png"
-                            alt="CITE lanyard"
-                            loading="lazy"
-                        >
+        <div class="shop-empty-state">
 
-                    </div>
+            <span class="empty-state-index">
+                CATALOG / 02
+            </span>
 
-                    <div class="cite-product-info">
+            <h3>
+                No CITE merchandise yet.
+            </h3>
 
-                        <p class="product-code">
-                            CITE / 002
-                        </p>
-
-                        <h3>
-                            CITE LANYARD
-                        </h3>
-
-                        <p>
-                            Official CITE lanyard.
-                        </p>
-
-                        <span class="product-status">
-                            CATALOG SETUP NEXT
-                        </span>
-
-                    </div>
-
-                </article>
-
-
-                <article class="cite-product-card">
-
-                    <div class="cite-product-image">
-
-                        <img
-                            src="../images/cite-uniform.png"
-                            alt="CITE uniform"
-                            loading="lazy"
-                        >
-
-                    </div>
-
-                    <div class="cite-product-info">
-
-                        <p class="product-code">
-                            CITE / 003
-                        </p>
-
-                        <h3>
-                            CITE UNIFORM
-                        </h3>
-
-                        <p>
-                            Official CITE student uniform.
-                        </p>
-
-                        <span class="product-status">
-                            CATALOG SETUP NEXT
-                        </span>
-
-                    </div>
-
-                </article>
-
-            </div>
-
-
-            <p class="catalog-disclaimer">
-                These are merchandise previews. Prices, availability,
-                cart actions, and ordering are not connected yet.
+            <p>
+                CITE merchandise will appear here automatically
+                when an authorized Order Manager adds products
+                and makes them available with stock.
             </p>
 
-        </section>
+        </div>
 
+    <?php endif; ?>
 
+</section>
     
 <?php elseif ($section === 'cart'): ?>
 

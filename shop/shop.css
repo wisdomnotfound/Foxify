@@ -2071,3 +2071,149 @@ input:focus-visible {
         width: 100%;
     }
 }
+
+/* =========================================================
+   FOXIFY — ADD TO CART FORM
+   ========================================================= */
+
+.add-to-cart-form {
+    width: 100%;
+    margin-top: 14px;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 9px;
+}
+
+/* Form labels */
+
+.add-to-cart-form label {
+    margin: 0;
+    color: var(--shop-muted);
+    font-family: monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    white-space: nowrap;
+}
+
+/* Size selector */
+
+.add-to-cart-form select {
+    min-width: 135px;
+    min-height: 42px;
+    flex: 1 1 135px;
+    padding: 0 12px;
+    color: var(--shop-cream);
+    background: var(--shop-surface-light);
+    border: 1px solid var(--shop-border);
+    border-radius: 6px;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 12px;
+    cursor: pointer;
+    color-scheme: dark;
+    transition: border-color 180ms ease,
+                background 180ms ease;
+}
+
+.add-to-cart-form select:hover {
+    border-color: rgba(242, 103, 34, 0.55);
+}
+
+.add-to-cart-form select:focus {
+    border-color: var(--shop-orange);
+    outline: none;
+}
+
+/* Quantity input */
+
+.add-to-cart-form input[type="number"] {
+    width: 76px;
+    min-height: 42px;
+    padding: 0 10px;
+    color: var(--shop-cream);
+    background: var(--shop-surface-light);
+    border: 1px solid var(--shop-border);
+    border-radius: 6px;
+    font-size: 13px;
+    color-scheme: dark;
+    transition: border-color 180ms ease;
+}
+
+.add-to-cart-form input[type="number"]:hover,
+.add-to-cart-form input[type="number"]:focus {
+    border-color: var(--shop-orange);
+}
+
+/* Add to Cart button */
+
+.add-to-cart-form button {
+    min-height: 42px;
+    margin-left: auto;
+    padding: 0 16px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    flex-shrink: 0;
+
+    color: #111;
+    background: var(--shop-orange);
+    border: 1px solid var(--shop-orange);
+    border-radius: 6px;
+
+    font-family: monospace;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    white-space: nowrap;
+
+    cursor: pointer;
+
+    transition:
+        color 180ms ease,
+        background 180ms ease,
+        border-color 180ms ease,
+        transform 180ms ease;
+}
+
+.add-to-cart-form button span {
+    font-size: 15px;
+    line-height: 1;
+}
+
+.add-to-cart-form button:hover {
+    color: var(--shop-orange);
+    background: transparent;
+    border-color: var(--shop-orange);
+    transform: translateY(-2px);
+}
+
+.add-to-cart-form button:active {
+    transform: translateY(0);
+}
+
+.add-to-cart-form button:focus-visible {
+    outline: 2px solid var(--shop-cream);
+    outline-offset: 3px;
+}
+
+/* =========================================================
+   ADD TO CART — MOBILE
+   ========================================================= */
+
+@media (max-width: 600px) {
+    .add-to-cart-form {
+        gap: 9px;
+    }
+
+    .add-to-cart-form select {
+        flex: 1 1 100%;
+        width: 100%;
+    }
+
+    .add-to-cart-form button {
+        width: 100%;
+        margin-left: 0;
+    }
+}

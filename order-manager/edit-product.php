@@ -1,3 +1,4 @@
+
 <?php
 
 require_once __DIR__ . '/../config/bootstrap.php';
@@ -7,7 +8,7 @@ $loginPath = '../login.php';
 
 /*
 |--------------------------------------------------------------------------
-| Authentication
+| AUTHENTICATION
 |--------------------------------------------------------------------------
 */
 
@@ -15,7 +16,7 @@ $user = foxify_require_active_user($pdo, $loginPath);
 
 /*
 |--------------------------------------------------------------------------
-| Order Manager Permission
+| ORDER MANAGER PERMISSION
 |--------------------------------------------------------------------------
 */
 
@@ -27,7 +28,7 @@ $permissionStmt = $pdo->prepare("
 ");
 
 $permissionStmt->execute([
-    ':user_id' => (int) $user['id'],
+    'user_id' => (int) $user['id'],
 ]);
 
 $permission = $permissionStmt->fetchColumn();
@@ -38,7 +39,7 @@ if ($permission !== 'active') {
 
 /*
 |--------------------------------------------------------------------------
-| Product ID
+| PRODUCT ID
 |--------------------------------------------------------------------------
 */
 
@@ -55,7 +56,7 @@ if (!$productId || $productId < 1) {
 
 /*
 |--------------------------------------------------------------------------
-| Helpers
+| HELPERS
 |--------------------------------------------------------------------------
 */
 
@@ -76,7 +77,7 @@ function product_image_extension(string $mime): string
 
 /*
 |--------------------------------------------------------------------------
-| Load Product
+| LOAD PRODUCT
 |--------------------------------------------------------------------------
 */
 
@@ -97,7 +98,7 @@ $productStmt = $pdo->prepare("
 ");
 
 $productStmt->execute([
-    ':id' => $productId,
+    'id' => $productId,
 ]);
 
 $product = $productStmt->fetch();
@@ -109,7 +110,7 @@ if (!$product) {
 
 /*
 |--------------------------------------------------------------------------
-| Load Uniform Variants
+| LOAD PRODUCT VARIANTS
 |--------------------------------------------------------------------------
 */
 
@@ -126,7 +127,7 @@ $variantStmt = $pdo->prepare("
 ");
 
 $variantStmt->execute([
-    ':product_id' => $productId,
+    'product_id' => $productId,
 ]);
 
 $variants = $variantStmt->fetchAll();
@@ -138,7 +139,11 @@ foreach ($variants as $variant) {
         (int) $variant['stock_quantity'];
 }
 
-$hasVariants = !empty($existingVariants);
+/*
+|--------------------------------------------------------------------------
+| AVAILABLE SIZE OPTIONS
+|--------------------------------------------------------------------------
+*/
 
 $sizes = [
     'S',
@@ -150,7 +155,7 @@ $sizes = [
 
 /*
 |--------------------------------------------------------------------------
-| Form Defaults
+| FORM DEFAULTS
 |--------------------------------------------------------------------------
 */
 
@@ -170,11 +175,28 @@ foreach ($sizes as $size) {
         $existingVariants[$size] ?? 0;
 }
 
+/*
+|--------------------------------------------------------------------------
+| DETERMINE INVENTORY TYPE
+|--------------------------------------------------------------------------
+|
+| Uniform and Intrams use size-based inventory.
+| Lanyards and other products use regular stock.
+|
+|--------------------------------------------------------------------------
+*/
+
+$normalizedCategory = strtolower(trim((string) $category));
+
+$usesSizeVariants =
+    $normalizedCategory === 'uniform' ||
+    $normalizedCategory === 'intrams';
+
 $errorMessage = '';
 
 /*
 |--------------------------------------------------------------------------
-| Update Product
+| UPDATE PRODUCT
 |--------------------------------------------------------------------------
 */
 
@@ -182,7 +204,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     /*
     |--------------------------------------------------------------------------
-    | CSRF
+    | CSRF VALIDATION
     |--------------------------------------------------------------------------
     */
 
@@ -195,7 +217,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         /*
         |--------------------------------------------------------------------------
-        | Collect Form Data
+        | COLLECT FORM DATA
         |--------------------------------------------------------------------------
         */
 
@@ -229,12 +251,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             (string) ($_POST['stock_quantity'] ?? '0')
         );
 
-        $isUniform =
-            strtolower($category) === 'uniform';
+        /*
+        |--------------------------------------------------------------------------
+        | DETERMINE INVENTORY TYPE AFTER FORM SUBMISSION
+        |--------------------------------------------------------------------------
+        */
+
+        $normalizedCategory = strtolower(trim($category));
+
+        $usesSizeVariants =
+            $normalizedCategory === 'uniform' ||
+            $normalizedCategory === 'intrams';
 
         /*
         |--------------------------------------------------------------------------
-        | Basic Validation
+        | BASIC VALIDATION
         |--------------------------------------------------------------------------
         */
 
@@ -265,7 +296,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif (
             !in_array(
                 $organization,
-                ['CSS', 'FITS', 'AIMS'],
+                ['CSS', 'FITS', 'AIMS', 'CITE'],
                 true
             )
         ) {
@@ -287,13 +318,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         /*
         |--------------------------------------------------------------------------
-        | Regular Product Stock
+        | REGULAR PRODUCT STOCK VALIDATION
         |--------------------------------------------------------------------------
         */
 
         if (
             $errorMessage === '' &&
-            !$isUniform
+            !$usesSizeVariants
         ) {
 
             if (
@@ -310,24 +341,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             } else {
 
-                $stockQuantity =
-                    (int) $stockQuantityInput;
+                $stockQuantity = (int) $stockQuantityInput;
             }
         }
 
         /*
         |--------------------------------------------------------------------------
-        | Uniform Variant Stock
+        | SIZE VARIANT STOCK VALIDATION
         |--------------------------------------------------------------------------
         */
 
         if (
             $errorMessage === '' &&
-            $isUniform
+            $usesSizeVariants
         ) {
 
-            $postedVariants =
-                $_POST['variants'] ?? [];
+            $postedVariants = $_POST['variants'] ?? [];
 
             if (!is_array($postedVariants)) {
                 $postedVariants = [];
@@ -356,16 +385,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     break;
                 }
 
-                $variantStocks[$size] =
-                    (int) $value;
+                $variantStocks[$size] = (int) $value;
             }
 
+            // Size-based products use variant stock.
             $stockQuantity = 0;
         }
 
         /*
         |--------------------------------------------------------------------------
-        | Image Upload
+        | IMAGE UPLOAD
         |--------------------------------------------------------------------------
         */
 
@@ -381,11 +410,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ) !== UPLOAD_ERR_NO_FILE
         ) {
 
-            $uploadError =
-                (int) (
-                    $_FILES['image']['error'] ??
-                    UPLOAD_ERR_NO_FILE
-                );
+            $uploadError = (int) (
+                $_FILES['image']['error'] ??
+                UPLOAD_ERR_NO_FILE
+            );
 
             if ($uploadError !== UPLOAD_ERR_OK) {
 
@@ -416,13 +444,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             } else {
 
-                $imageFile =
-                    $_FILES['image'];
+                $imageFile = $_FILES['image'];
 
-                if (
-                    ($imageFile['size'] ?? 0)
-                    > 5 * 1024 * 1024
-                ) {
+                if (($imageFile['size'] ?? 0) > 5 * 1024 * 1024) {
 
                     $errorMessage =
                         'Image must be 5 MB or smaller.';
@@ -438,16 +462,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 } else {
 
-                    $finfo =
-                        new finfo(FILEINFO_MIME_TYPE);
+                    $finfo = new finfo(FILEINFO_MIME_TYPE);
 
-                    $mime =
-                        $finfo->file(
-                            $imageFile['tmp_name']
-                        );
+                    $mime = $finfo->file(
+                        $imageFile['tmp_name']
+                    );
 
-                    $extension =
-                        product_image_extension($mime);
+                    $extension = product_image_extension($mime);
 
                     if ($extension === '') {
 
@@ -457,17 +478,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     } else {
 
                         $uploadDirectory =
-                            __DIR__ .
-                            '/../images/products';
+                            __DIR__ . '/../images/products';
 
                         if (!is_dir($uploadDirectory)) {
 
                             if (
-                                !mkdir(
-                                    $uploadDirectory,
-                                    0755,
-                                    true
-                                ) &&
+                                !mkdir($uploadDirectory, 0755, true) &&
                                 !is_dir($uploadDirectory)
                             ) {
 
@@ -480,9 +496,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                             $newImageFilename =
                                 'product_' .
-                                bin2hex(
-                                    random_bytes(12)
-                                ) .
+                                bin2hex(random_bytes(12)) .
                                 '.' .
                                 $extension;
 
@@ -512,14 +526,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         /*
         |--------------------------------------------------------------------------
-        | Database Update
+        | DATABASE UPDATE
         |--------------------------------------------------------------------------
         */
 
         if ($errorMessage === '') {
 
-            $oldImageFilename =
-                $currentImage;
+            $oldImageFilename = $currentImage;
 
             try {
 
@@ -528,6 +541,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $finalImage =
                     $newImageFilename ??
                     $currentImage;
+
+                /*
+                |--------------------------------------------------------------------------
+                | UPDATE MAIN PRODUCT
+                |--------------------------------------------------------------------------
+                */
 
                 $updateProduct = $pdo->prepare("
                     UPDATE foxify_products
@@ -547,15 +566,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 $updateProduct->execute([
 
-                    ':product_name' =>
+                    'product_name' =>
                         $productName,
 
-                    ':description' =>
+                    'description' =>
                         $description !== ''
                             ? $description
                             : null,
 
-                    ':price' =>
+                    'price' =>
                         number_format(
                             (float) $price,
                             2,
@@ -563,34 +582,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             ''
                         ),
 
-                    ':category' =>
+                    'category' =>
                         $category,
 
-                    ':organization' =>
+                    'organization' =>
                         $organization,
 
-                    ':image' =>
+                    'image' =>
                         $finalImage,
 
-                    ':stock_quantity' =>
-                        $isUniform
+                    'stock_quantity' =>
+                        $usesSizeVariants
                             ? 0
                             : $stockQuantity,
 
-                    ':status' =>
+                    'status' =>
                         $status,
 
-                    ':id' =>
+                    'id' =>
                         $productId,
                 ]);
 
                 /*
                 |--------------------------------------------------------------------------
-                | Uniform Variants
+                | SAVE SIZE VARIANTS
                 |--------------------------------------------------------------------------
                 */
 
-                if ($isUniform) {
+                if ($usesSizeVariants) {
 
                     $variantUpsert = $pdo->prepare("
                         INSERT INTO foxify_product_variants
@@ -606,28 +625,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 :stock_quantity
                             )
                         ON DUPLICATE KEY UPDATE
-                            stock_quantity =
-                                VALUES(stock_quantity),
-                            updated_at =
-                                CURRENT_TIMESTAMP
+                            stock_quantity = VALUES(stock_quantity),
+                            updated_at = CURRENT_TIMESTAMP
                     ");
 
                     foreach ($sizes as $size) {
 
                         $variantUpsert->execute([
 
-                            ':product_id' =>
+                            'product_id' =>
                                 $productId,
 
-                            ':size' =>
+                            'size' =>
                                 $size,
 
-                            ':stock_quantity' =>
+                            'stock_quantity' =>
                                 $variantStocks[$size],
                         ]);
                     }
 
                 } else {
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | REMOVE VARIANTS WHEN PRODUCT BECOMES REGULAR STOCK
+                    |--------------------------------------------------------------------------
+                    |
+                    | Prevents lanyards and other regular-stock products
+                    | from retaining size variants.
+                    |
+                    |--------------------------------------------------------------------------
+                    */
 
                     $deleteVariants = $pdo->prepare("
                         DELETE FROM foxify_product_variants
@@ -635,8 +663,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ");
 
                     $deleteVariants->execute([
-                        ':product_id' =>
-                            $productId,
+                        'product_id' => $productId,
                     ]);
                 }
 
@@ -644,7 +671,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 /*
                 |--------------------------------------------------------------------------
-                | Delete Old Physical Image
+                | DELETE OLD PHYSICAL IMAGE AFTER SUCCESSFUL UPDATE
                 |--------------------------------------------------------------------------
                 */
 
@@ -658,9 +685,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $oldImagePath =
                         __DIR__ .
                         '/../images/products/' .
-                        basename(
-                            $oldImageFilename
-                        );
+                        basename($oldImageFilename);
 
                     if (is_file($oldImagePath)) {
                         @unlink($oldImagePath);
@@ -670,9 +695,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['order_manager_success'] =
                     'Product updated successfully.';
 
-                product_edit_redirect(
-                    'products.php'
-                );
+                product_edit_redirect('products.php');
 
             } catch (Throwable $e) {
 
@@ -702,12 +725,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 /*
 |--------------------------------------------------------------------------
-| Refresh Uniform State
+| REFRESH INVENTORY TYPE FOR PAGE DISPLAY
 |--------------------------------------------------------------------------
 */
 
-$isUniform =
-    strtolower($category) === 'uniform';
+$normalizedCategory = strtolower(trim((string) $category));
+
+$usesSizeVariants =
+    $normalizedCategory === 'uniform' ||
+    $normalizedCategory === 'intrams';
 
 /*
 |--------------------------------------------------------------------------
@@ -715,10 +741,10 @@ $isUniform =
 |--------------------------------------------------------------------------
 */
 
-$csrfToken =
-    foxify_csrf_token();
+$csrfToken = foxify_csrf_token();
 
 ?>
+
 <!DOCTYPE html>
 <html lang="en">
 
@@ -731,12 +757,30 @@ $csrfToken =
         content="width=device-width, initial-scale=1.0"
     >
 
+    <meta name="theme-color" content="#111111">
+
     <title>FOXIFY — Edit Product</title>
 
     <link
         rel="stylesheet"
-        href="css/order-manager-orders.css?v=1000"
+        href="css/order-manager-orders.css?v=1001"
     >
+
+    <!-- Inventory visibility must override other page CSS. -->
+    <style>
+        #regular-stock[hidden],
+        #variant-panel[hidden] {
+            display: none !important;
+        }
+
+        #regular-stock:not([hidden]) {
+            display: flex !important;
+        }
+
+        #variant-panel:not([hidden]) {
+            display: block !important;
+        }
+    </style>
 
 </head>
 
@@ -746,18 +790,11 @@ $csrfToken =
 
     <div class="shop-header-inner">
 
-        <a
-            href="index.php"
-            class="shop-brand"
-        >
+        <a href="index.php" class="shop-brand">
 
-            <span class="shop-brand-mark">
-                F
-            </span>
+            <span class="shop-brand-mark">F</span>
 
-            <span class="shop-brand-name">
-                FOXIFY
-            </span>
+            <span class="shop-brand-name">FOXIFY</span>
 
             <span class="shop-brand-divider"></span>
 
@@ -777,19 +814,13 @@ $csrfToken =
                 Orders
             </a>
 
-            <a
-                href="products.php"
-                class="active"
-            >
+            <a href="products.php" class="active">
                 Products
             </a>
 
         </nav>
 
-        <form
-            action="../logout.php"
-            method="POST"
-        >
+        <form action="../logout.php" method="POST">
 
             <input
                 type="hidden"
@@ -797,10 +828,7 @@ $csrfToken =
                 value="<?= foxify_e($csrfToken) ?>"
             >
 
-            <button
-                type="submit"
-                class="shop-logout-button"
-            >
+            <button type="submit" class="shop-logout-button">
                 LOGOUT
             </button>
 
@@ -822,9 +850,7 @@ $csrfToken =
                     FOXIFY / ORDER MANAGER
                 </p>
 
-                <h1>
-                    EDIT PRODUCT
-                </h1>
+                <h1>EDIT PRODUCT</h1>
 
                 <p>
                     Update product information, inventory,
@@ -833,10 +859,7 @@ $csrfToken =
 
             </div>
 
-            <a
-                href="products.php"
-                class="edit-product-back"
-            >
+            <a href="products.php" class="edit-product-back">
                 ← BACK TO PRODUCTS
             </a>
 
@@ -844,10 +867,8 @@ $csrfToken =
 
         <?php if ($errorMessage !== ''): ?>
 
-            <div class="edit-product-error">
-
+            <div class="edit-product-error" role="alert">
                 <?= foxify_e($errorMessage) ?>
-
             </div>
 
         <?php endif; ?>
@@ -865,17 +886,15 @@ $csrfToken =
                 value="<?= foxify_e($csrfToken) ?>"
             >
 
+            <!-- PRODUCT INFORMATION -->
+
             <section class="edit-product-section">
 
                 <div class="edit-product-section-heading">
 
-                    <p>
-                        01 / PRODUCT
-                    </p>
+                    <p>01 / PRODUCT</p>
 
-                    <h2>
-                        Product Information
-                    </h2>
+                    <h2>Product Information</h2>
 
                     <span>
                         Basic information displayed throughout
@@ -951,8 +970,8 @@ $csrfToken =
                         >
 
                         <small>
-                            Use <strong>Uniform</strong>
-                            for size-based inventory.
+                            Use <strong>Uniform</strong> or
+                            <strong>Intrams</strong> for size-based inventory.
                         </small>
 
                     </div>
@@ -969,32 +988,21 @@ $csrfToken =
                             required
                         >
 
-                            <option
-                                value="CSS"
-                                <?= $organization === 'CSS'
-                                    ? 'selected'
-                                    : '' ?>
-                            >
-                                CSS
-                            </option>
+                            <?php foreach (
+                                ['CSS', 'FITS', 'AIMS', 'CITE']
+                                as $organizationOption
+                            ): ?>
 
-                            <option
-                                value="FITS"
-                                <?= $organization === 'FITS'
-                                    ? 'selected'
-                                    : '' ?>
-                            >
-                                FITS
-                            </option>
+                                <option
+                                    value="<?= foxify_e($organizationOption) ?>"
+                                    <?= $organization === $organizationOption
+                                        ? 'selected'
+                                        : '' ?>
+                                >
+                                    <?= foxify_e($organizationOption) ?>
+                                </option>
 
-                            <option
-                                value="AIMS"
-                                <?= $organization === 'AIMS'
-                                    ? 'selected'
-                                    : '' ?>
-                            >
-                                AIMS
-                            </option>
+                            <?php endforeach; ?>
 
                         </select>
 
@@ -1038,30 +1046,29 @@ $csrfToken =
 
             </section>
 
+            <!-- INVENTORY -->
+
             <section class="edit-product-section">
 
                 <div class="edit-product-section-heading">
 
-                    <p>
-                        02 / INVENTORY
-                    </p>
+                    <p>02 / INVENTORY</p>
 
-                    <h2>
-                        Inventory
-                    </h2>
+                    <h2>Inventory</h2>
 
                     <span>
-                        Regular products use one quantity.
-                        Uniforms use individual size inventory.
+                        Uniform and Intrams products use individual
+                        size inventory. Other products use regular stock.
                     </span>
 
                 </div>
 
+                <!-- REGULAR PRODUCT STOCK -->
+
                 <div
                     id="regular-stock"
-                    class="edit-product-field
-                        edit-product-regular-stock
-                        <?= $isUniform ? 'hidden' : '' ?>"
+                    class="edit-product-field edit-product-regular-stock"
+                    <?= $usesSizeVariants ? 'hidden' : '' ?>
                 >
 
                     <label for="stock_quantity">
@@ -1075,25 +1082,28 @@ $csrfToken =
                         min="0"
                         step="1"
                         value="<?= (int) $stockQuantity ?>"
+                        <?= $usesSizeVariants ? '' : 'required' ?>
                     >
 
                 </div>
 
+                <!-- SIZE-BASED INVENTORY -->
+
                 <div
                     id="variant-panel"
-                    class="edit-product-variant-panel
-                        <?= $isUniform ? 'visible' : '' ?>"
+                    class="edit-product-variant-panel"
+                    <?= $usesSizeVariants ? '' : 'hidden' ?>
                 >
 
                     <div class="edit-product-variant-heading">
 
-                        <p>
-                            UNIFORM INVENTORY
-                        </p>
+                        <p>SIZE-BASED INVENTORY</p>
 
-                        <h3>
-                            Size Stock
-                        </h3>
+                        <h3>Available Size Stock</h3>
+
+                        <span>
+                            Update the quantity available for each size.
+                        </span>
 
                     </div>
 
@@ -1103,9 +1113,7 @@ $csrfToken =
 
                             <div class="edit-product-variant">
 
-                                <label
-                                    for="variant_<?= foxify_e($size) ?>"
-                                >
+                                <label for="variant_<?= foxify_e($size) ?>">
                                     <?= foxify_e($size) ?>
                                 </label>
 
@@ -1116,6 +1124,7 @@ $csrfToken =
                                     min="0"
                                     step="1"
                                     value="<?= (int) $variantStocks[$size] ?>"
+                                    <?= $usesSizeVariants ? 'required' : '' ?>
                                 >
 
                             </div>
@@ -1128,17 +1137,15 @@ $csrfToken =
 
             </section>
 
+            <!-- PRODUCT IMAGE -->
+
             <section class="edit-product-section">
 
                 <div class="edit-product-section-heading">
 
-                    <p>
-                        03 / IMAGE
-                    </p>
+                    <p>03 / IMAGE</p>
 
-                    <h2>
-                        Product Image
-                    </h2>
+                    <h2>Product Image</h2>
 
                     <span>
                         Replace the current product image.
@@ -1166,14 +1173,10 @@ $csrfToken =
 
                         <div class="edit-product-image-info">
 
-                            <span>
-                                CURRENT IMAGE
-                            </span>
+                            <span>CURRENT IMAGE</span>
 
                             <strong>
-                                <?= foxify_e(
-                                    basename($currentImage)
-                                ) ?>
+                                <?= foxify_e(basename($currentImage)) ?>
                             </strong>
 
                         </div>
@@ -1183,9 +1186,7 @@ $csrfToken =
                 <?php else: ?>
 
                     <div class="edit-product-no-image">
-
                         NO CURRENT IMAGE
-
                     </div>
 
                 <?php endif; ?>
@@ -1212,6 +1213,8 @@ $csrfToken =
 
             </section>
 
+            <!-- FORM ACTIONS -->
+
             <div class="edit-product-actions">
 
                 <a
@@ -1237,59 +1240,52 @@ $csrfToken =
 </main>
 
 <script>
+document.addEventListener('DOMContentLoaded', function () {
 
-document.addEventListener(
-    'DOMContentLoaded',
-    function () {
+    const categoryInput =
+        document.getElementById('category');
 
-        const categoryInput =
-            document.getElementById('category');
+    const regularStock =
+        document.getElementById('regular-stock');
 
-        const regularStock =
-            document.getElementById('regular-stock');
+    const variantPanel =
+        document.getElementById('variant-panel');
 
-        const variantPanel =
-            document.getElementById('variant-panel');
+    const regularStockInput =
+        document.getElementById('stock_quantity');
 
-        function updateInventoryMode() {
+    const variantInputs =
+        document.querySelectorAll('#variant-panel input');
 
-            const isUniform =
-                categoryInput.value
-                    .trim()
-                    .toLowerCase() === 'uniform';
+    function updateInventoryMode() {
 
-            if (isUniform) {
+        const category = categoryInput.value
+            .trim()
+            .toLowerCase();
 
-                regularStock.classList.add('hidden');
+        const usesSizeVariants =
+            category === 'uniform' ||
+            category === 'intrams';
 
-                variantPanel.classList.add('visible');
+        // Show the correct inventory section.
+        regularStock.hidden = usesSizeVariants;
+        variantPanel.hidden = !usesSizeVariants;
 
-            } else {
+        // Only visible inventory fields are required.
+        regularStockInput.required = !usesSizeVariants;
 
-                regularStock.classList.remove('hidden');
-
-                variantPanel.classList.remove('visible');
-
-            }
-
-        }
-
-        categoryInput.addEventListener(
-            'input',
-            updateInventoryMode
-        );
-
-        categoryInput.addEventListener(
-            'change',
-            updateInventoryMode
-        );
-
-        updateInventoryMode();
-
+        variantInputs.forEach(function (input) {
+            input.required = usesSizeVariants;
+        });
     }
 
-);
+    categoryInput.addEventListener('input', updateInventoryMode);
+    categoryInput.addEventListener('change', updateInventoryMode);
 
+    // Apply the correct visibility when the page first loads.
+    updateInventoryMode();
+
+});
 </script>
 
 </body>
